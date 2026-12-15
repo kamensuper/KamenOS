@@ -61,10 +61,10 @@ void cfg_apply(void);                /* clamp values and push them into the driv
 /* ---- wm.c ---- */
 typedef struct win win_t;
 typedef struct ui ui_t;
-enum { EV_PAINT, EV_MOVE, EV_DOWN, EV_UP, EV_WHEEL, EV_KEY, EV_TICK };
+enum { EV_PAINT, EV_MOVE, EV_DOWN, EV_UP, EV_WHEEL, EV_KEY, EV_TICK, EV_KEYUP };
 typedef struct { int type, x, y, btn, clicks, wheel; u16 key; u8 mods; } event_t;
 typedef void (*win_fn)(win_t *w, ui_t *u);
-enum { WF_FIXED = 1, WF_DIALOG = 2, WF_NODECOR = 4, WF_ALLWS = 8 };
+enum { WF_FIXED = 1, WF_DIALOG = 2, WF_NODECOR = 4, WF_ALLWS = 8, WF_KEYUP = 16 };
 struct win {
     int id, icon, ws; u32 flags; char title[96];
     rect_t r, restore;                       /* r is the client area in screen coordinates */

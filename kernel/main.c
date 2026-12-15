@@ -1,6 +1,21 @@
 /* KamenOS kernel - entry point, bring-up and the desktop main loop */
 #include "desk.h"
 #include "web.h"
+#include "kwin_probe.h"
+#include "kwin_gui_lab.h"
+#include "kwin_memory_lab.h"
+#ifdef KWIN_APISET_LAB_ENABLED
+#include "../compat/apiset/kwin_apiset_lab.h"
+#endif
+#ifdef KWIN_TLS_LAB_ENABLED
+#include "../compat/tls/kwin_tls_lab.h"
+#endif
+#ifdef KWIN_LIFE_LAB_ENABLED
+#include "../compat/lifecycle/kwin_life_lab.h"
+#endif
+#ifdef KWIN_DLL_LAB_ENABLED
+#include "../compat/dll/kwin_dll_lab.h"
+#endif
 #include <limine.h>
 
 __attribute__((used, section(".limine_requests_start"))) static volatile LIMINE_REQUESTS_START_MARKER;
@@ -77,6 +92,18 @@ static void boot_screen(void) {
     gfx_present(R(0, 0, screen.w, screen.h));
 }
 
+static bool boot_token(const char *line, const char *token) {
+    const size_t n = strlen(token);
+    for (const char *p = line; *p;) {
+        while (*p == ' ' || *p == '\t') ++p;
+        const char *end = p;
+        while (*end && *end != ' ' && *end != '\t') ++end;
+        if ((size_t)(end - p) == n && !memcmp(p, token, n)) return true;
+        p = end;
+    }
+    return false;
+}
+
 void kmain(void) {
     serial_init();
     cpu_init();
@@ -96,6 +123,44 @@ void kmain(void) {
     klog("video: %dx%d, %d bpp, pitch %lu", screen.w, screen.h, fb->bpp, fb->pitch);
     const char *cmdline = kfile_req.response && kfile_req.response->executable_file->cmdline ? kfile_req.response->executable_file->cmdline : "";
     klog("cmdline: \"%s\"", cmdline);
+    if (boot_token(cmdline, "kwin-probe")) kwin_probe_run(boot_token(cmdline, "kwin-protect"));
+#ifdef KWIN_DLL_LAB_ENABLED
+    if (boot_token(cmdline, "kwin-dll")) kwin_dll_lab();
+#endif
+#ifdef KWIN_LIFE_LAB_ENABLED
+    if (boot_token(cmdline, "kwin-life")) kwin_life_lab();
+#endif
+#ifdef KWIN_TLS_LAB_ENABLED
+    if (boot_token(cmdline, "kwin-tls")) kwin_tls_lab();
+#endif
+    if (boot_token(cmdline, "kwin-memory")) kwin_memory_lab();
+#ifdef KWIN_THREAD_LAB_ENABLED
+    extern void kwin_thread_lab(void);
+    if (boot_token(cmdline, "kwin-threads")) kwin_thread_lab();
+#endif
+#ifdef KWIN_APISET_LAB_ENABLED
+    if (boot_token(cmdline, "kwin-apiset")) kwin_apiset_lab();
+#endif
+#ifdef KWIN_NATIVE_TLS_LAB_ENABLED
+    extern void kwin_native_tls_lab(void);
+    if (boot_token(cmdline, "kwin-native-tls")) kwin_native_tls_lab();
+#endif
+#ifdef KWIN_PIPE_LAB_ENABLED
+    extern void kwin_pipe_lab(void);
+    if (boot_token(cmdline, "kwin-pipes")) kwin_pipe_lab();
+#endif
+#ifdef KWIN_FIREFOX_ENABLED
+    extern void kwin_firefox_attempt(void);
+#ifdef KWIN_FF_TRIO_ENABLED
+    if (boot_token(cmdline, "kwin-ff-trio")) kwin_firefox_attempt();
+#elif defined(KWIN_FF_DUO_ENABLED)
+    if (boot_token(cmdline, "kwin-ff-duo")) kwin_firefox_attempt();
+#elif defined(KWIN_FF_LEAF_ENABLED)
+    if (boot_token(cmdline, "kwin-ff-leaf")) kwin_firefox_attempt();
+#else
+    if (boot_token(cmdline, "kwin-firefox")) kwin_firefox_attempt();
+#endif
+#endif
     pci_init();
     for (int i = 0; i < pci_ndevs; i++) {
         struct pcidev *p = &pci_devs[i];
@@ -148,6 +213,16 @@ void kmain(void) {
         dlg_message(NULL, "Live session", "The paired USB data partition is unavailable. This session uses RAM. Files and settings will be lost on shutdown. See System Log for details.", IC_WARN);
     else notify(rootfs->dev == &ramdev ? "Live session: files and settings are temporary" : "Saving files and settings to the boot USB");
     klog("desktop: started at %dx%d, theme \"%s\"", screen.w, screen.h, theme_names[cfg.theme]);
+    bool finder=boot_token(cmdline, "kwin-finder");
+    if (finder || boot_token(cmdline, "kwin-reader")) {
+        /* Only the sole live RAM boot module can source this fixed snapshot. */
+        if (!usb_expected && rootfs->dev==&ramdev && mod_req.response &&
+            mod_req.response->module_count==1 && mod_req.response->modules[0]->address==ramdev.mem) {
+            if (finder) kwin_finder_lab(&ramdev);
+            else kwin_reader_lab(&ramdev);
+        } else klog("KWIN-GUI: reader requires the live RAM boot volume");
+    } else if (boot_token(cmdline, "kwin-viewer")) kwin_viewer_lab();
+    else if (boot_token(cmdline, "kwin-gui")) kwin_gui_lab();
     for (;;) {
         sys_pump();
         wm_input();

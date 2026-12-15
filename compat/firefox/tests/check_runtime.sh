@@ -1,0 +1,22 @@
+#!/bin/bash
+# Run from the KamenOS source root. The release inputs must have been
+# authenticated separately. Recheck exact SHA-256 before every test run.
+set -euo pipefail
+core=$(realpath "$1")
+cd "$(dirname "$0")/../../.."
+td=$(mktemp -d)
+trap 'rm -rf "$td"' EXIT
+(
+  cd "$core"
+  sha256sum --strict -c - <<'HASHES'
+d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7  vcruntime140.dll
+HASHES
+)
+base=(-std=gnu11 -fno-pie -no-pie -ffunction-sections -fdata-sections -Wl,--gc-sections -Wall -Wextra -Werror -I. -Ikernel -Ivendor/bearssl/inc -Ivendor/bearssl/src)
+sources=(compat/firefox/tests/runtime.c compat/firefox/kwin_{ff_runtime,crt_guard}.c compat/dll/kwin_link.c kernel/kwin_{vm,pe,invoke}.c vendor/bearssl/src/{hash/sha2small,codec/dec32be,codec/enc32be}.c)
+files=("$core/vcruntime140.dll")
+cc "${base[@]}" -ffreestanding -mno-red-zone -mcmodel=kernel -fno-stack-protector -Wshadow -Wconversion -c compat/firefox/kwin_ff_runtime.c -o "$td/runtime.o"
+cc "${base[@]}" -DKWIN_VM_HOST_TEST -O2 "${sources[@]}" -o "$td/check"
+"$td/check" "${files[@]}"
+cc "${base[@]}" -DKWIN_VM_HOST_TEST -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all "${sources[@]}" -o "$td/safe"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "$td/safe" "${files[@]}"

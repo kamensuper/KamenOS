@@ -27,6 +27,16 @@ isr\n:
   .set i, i + 1
 .endr
 
+/* One diagnostic software interrupt, no hardware error code. This gate
+   is only callable by CPL3 while a KWin test process is running. */
+.global kwin_isr80
+.type kwin_isr80,@function
+kwin_isr80:
+    pushq $0
+    pushq $0x80
+    jmp isr_common
+.size kwin_isr80, .-kwin_isr80
+
 isr_common:
     pushq %rax
     pushq %rbx
@@ -44,8 +54,21 @@ isr_common:
     pushq %r14
     pushq %r15
     cld
+    /* 15 saved GPRs + vector, error and RIP precede the hardware CS.
+       For a CPL3 frame, install the trusted GS base before invoking C.
+       No kernel-origin interrupt changes GS. Terminal Win64 traps resume
+       via kwin_arch_leave, which restores the suspended kernel's MSRs. */
+    testb $3, 144(%rsp)
+    jz .Lkernel_gs
+    swapgs
+.Lkernel_gs:
+    lfence
     movq %rsp, %rdi
     call isr_handler
+    testb $3, 144(%rsp)
+    jz .Lrestore
+    swapgs
+.Lrestore:
     popq %r15
     popq %r14
     popq %r13

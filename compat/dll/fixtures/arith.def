@@ -1,0 +1,5 @@
+LIBRARY arith.dll
+EXPORTS
+    AddBias       @5
+    DoubleValue   @7 NONAME
+    TripleValue   @9

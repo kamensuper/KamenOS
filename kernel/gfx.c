@@ -360,6 +360,29 @@ static int glyph_idx(int cp) {
     for (int i = 0; i < ARRAY_LEN(extra_cp); i++) if (extra_cp[i] == cp) return 320 + i;
     return cp == '\t' ? 0 : '?' - 32;
 }
+int font_slots(void) { return NGLYPH; }
+int font_codepoint(int index) {
+    if (index<=0 || index>NGLYPH) return 0;
+    int i=index-1;
+    /* mkfont.py intentionally stores blanks for C1 and DEL. */
+    if (i<224) return i>=95 && i<128 ? 0 : i+32;
+    if (i<320) return 0x400+i-224;
+    return extra_cp[i-320];
+}
+int font_index(int codepoint) {
+    int index=1+glyph_idx(codepoint);
+    return codepoint>0 && font_codepoint(index)==codepoint ? index : 0;
+}
+void font_attributes(font_t *f,int *face,int *weight,int *pixels) {
+    *face=f->face; *weight=f->bold?700:400; *pixels=f->size;
+}
+const u8 *font_raster(font_t *f,int index,int *width) {
+    if (!font_codepoint(index)) return NULL;
+    int i=index-1;
+    u32 off; memcpy(&off,f->offs+i*4,4);
+    *width=f->widths[i];
+    return f->data+off;
+}
 int gfx_glyph(surf_t *s, int x, int y, int cp, font_t *f, u32 c) {
     int gi = glyph_idx(cp), w = f->widths[gi];
     if (cp == ' ' || cp == '\t') return w;
@@ -368,8 +391,8 @@ int gfx_glyph(surf_t *s, int x, int y, int cp, font_t *f, u32 c) {
     u32 off; memcpy(&off, f->offs + gi * 4, 4);
     const u8 *g = f->data + off;
     for (int yy = r.y; yy < r.y + r.h; yy++) {
-        const u8 *row = g + (yy - y) * w - x; u32 *p = s->px + (size_t)yy * s->w;
-        for (int xx = r.x; xx < r.x + r.w; xx++) { u32 a = row[xx]; if (a) p[xx] = a == 255 ? (c | 0xFF000000u) : blend(p[xx], c, a); }
+        const u8 *row = g + (yy - y) * w; u32 *p = s->px + (size_t)yy * s->w;
+        for (int xx = r.x; xx < r.x + r.w; xx++) { u32 a = row[xx - x]; if (a) p[xx] = a == 255 ? (c | 0xFF000000u) : blend(p[xx], c, a); }
     }
     return w;
 }

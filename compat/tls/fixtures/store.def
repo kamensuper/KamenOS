@@ -1,0 +1,4 @@
+LIBRARY store.dll
+EXPORTS
+    ReadStore @1
+    AdvanceStore @2

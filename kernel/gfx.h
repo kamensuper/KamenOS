@@ -62,6 +62,13 @@ void gfx_arrow(surf_t *s, int cx, int cy, int size, int dir, u32 c);        /* d
 font_t *font_get(int face, bool bold, int size);
 int font_h(font_t *f);
 int font_asc(font_t *f);
+/* Kernel-only access to the actual raster atlas. IDs are one-based; 0
+ * means missing. These are not SFNT glyph numbers or guest pointers. */
+int font_slots(void);
+int font_codepoint(int index);
+int font_index(int codepoint);
+void font_attributes(font_t *f,int *face,int *weight,int *pixels);
+const u8 *font_raster(font_t *f,int index,int *width);
 int text_w(font_t *f, const char *s);
 int text_wn(font_t *f, const char *s, int bytes);
 int text_fit(font_t *f, const char *s, int max_w);                           /* bytes that fit */

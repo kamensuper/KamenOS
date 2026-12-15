@@ -1,0 +1,3 @@
+LIBRARY base.dll
+EXPORTS
+    Pulse @5

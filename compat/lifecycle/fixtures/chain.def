@@ -1,0 +1,4 @@
+LIBRARY chain.dll
+EXPORTS
+    LifeValue @2
+    BasePulseAlias=base.Pulse @4

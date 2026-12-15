@@ -1,9 +1,11 @@
 /* KamenOS kernel - CPU tables, interrupts, timers, clock */
 #include "k.h"
 #include "idle.h"
+#include "kwin_enter.h"
 
 /* ---- GDT / IDT ---- */
-static u64 gdt[3] = { 0, 0x00AF9A000000FFFFULL, 0x00AF92000000FFFFULL };
+/* 0x18/0x20: user data/code, 0x28: 16-byte TSS. Initially absent. */
+static u64 gdt[7] = { 0, 0x00AF9A000000FFFFULL, 0x00AF92000000FFFFULL };
 struct PACKED dtr { u16 limit; u64 base; };
 struct PACKED idtent { u16 lo; u16 sel; u8 ist; u8 attr; u16 mid; u32 hi; u32 zero; };
 static struct idtent idt[256];
@@ -27,11 +29,19 @@ static const char *exc_name[] = {
     "page fault", "reserved", "x87 fault", "alignment check", "machine check", "SIMD fault" };
 
 void isr_handler(struct regs *r) {
+    /* NMI, double fault and machine check are never a program exit.
+       Keep the normal panic path for every kernel-mode fault. */
+    if ((r->cs & 3) == 3 && (r->vec == 0x80 ||
+        (r->vec < 32 && r->vec != 2 && r->vec != 8 && r->vec != 18))) {
+        kwin_trap(r);
+        return;
+    }
     if (r->vec < 32) {
         u64 cr2; __asm__ volatile("mov %%cr2,%0" : "=r"(cr2));
         panic("CPU exception %lu (%s)  err=%lx  rip=%lx  cr2=%lx  rsp=%lx",
               r->vec, r->vec < 20 ? exc_name[r->vec] : "reserved", r->err, r->rip, cr2, r->rsp);
     }
+    if (r->vec >= 48) panic("Unexpected CPU vector %lu at rip=%lx", r->vec, r->rip);
     int irq = (int)r->vec - 32;
     if (irq == 7 || irq == 15) {                               /* spurious IRQ check */
         u16 port = irq == 7 ? 0x20 : 0xA0;
@@ -41,6 +51,8 @@ void isr_handler(struct regs *r) {
     if (irq_fn[irq]) irq_fn[irq]();
     if (irq >= 8) outb(0xA0, 0x20);
     outb(0x20, 0x20);
+    /* Always acknowledge the timer before a timeout can leave the ISR. */
+    if (!irq && (r->cs & 3) == 3) kwin_trap(r);
 }
 void irq_install(int irq, void (*fn)(void)) {
     irq_fn[irq] = fn;
@@ -131,6 +143,42 @@ u64 clock_epoch(void) { return clock_epoch_at(time_ms()); }
 /* ---- timers: the TSC is the clock, calibrated against PIT channel 2 so it works without IRQs ---- */
 static void pit_periodic(void) { outb(0x43, 0x36); outb(0x40, 4773 & 0xFF); outb(0x40, 4773 >> 8); }   /* 250 Hz tick */
 static void pit_oneshot(u32 count) { outb(0x40, count & 0xFF); outb(0x40, (count >> 8) & 0xFF); }      /* needs the mode cpu_idle_init selects */
+
+/* 64-bit hardware TSS; a private kernel stack is mandatory on entry
+   from CPL3. The I/O permission bitmap starts beyond the segment limit. */
+struct PACKED kwin_tss {
+    u32 reserved0;
+    u64 rsp[3], reserved1, ist[7], reserved2;
+    u16 reserved3, iomap;
+};
+_Static_assert(sizeof(struct kwin_tss) == 104, "AMD64 TSS layout");
+static struct kwin_tss user_tss __attribute__((aligned(16)));
+extern void kwin_isr80(void);
+
+void kwin_cpu_arm(u64 rsp0) {
+    bool first = !user_tss.rsp[0];
+    user_tss.rsp[0] = rsp0;
+    if (first) {
+        u64 base = (u64)&user_tss;
+        user_tss.iomap = sizeof user_tss;
+        gdt[3] = 0x00CFF2000000FFFFULL;
+        gdt[4] = 0x00AFFA000000FFFFULL;
+        gdt[5] = (sizeof user_tss - 1) | ((base & 0xffffff) << 16) |
+                 (0x89ULL << 40) | (((base >> 24) & 0xff) << 56);
+        gdt[6] = base >> 32;
+        /* LTR marks the descriptor busy. Reuse it on subsequent calls. */
+        __asm__ volatile("ltr %0" : : "r"((u16)0x28) : "memory");
+    }
+    idt_set(0x80, (u64)kwin_isr80);
+    idt[0x80].attr = 0xEE;             /* present DPL3 interrupt gate */
+    if (idle_tickless) pit_periodic(); /* bound even a non-yielding guest */
+}
+
+void kwin_cpu_disarm(void) {
+    idt_set(0x80, (u64)isr_ignore);    /* supervisor-only again */
+    if (idle_tickless) outb(0x43, 0x30); /* normal idle will arm the next wake */
+}
+
 static u64 calibrate_once(void) {
     outb(0x61, (inb(0x61) & ~0x02) | 0x01);
     outb(0x43, 0xB0);

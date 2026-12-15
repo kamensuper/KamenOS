@@ -1,0 +1,59 @@
+{
+  "cases": [
+    {
+      "cpu": "max,la57=off,+nx,-rdrand",
+      "cpu_trace_sha256": "230f7dbcd452dd924cfead764e0b5d1c219eea91cb117a4ee06ce5cee8c8d573",
+      "directory": "closure-bios-off",
+      "firmware": "bios",
+      "rejected_mutations": 57,
+      "serial_sha256": "838d75577b306931dc6baafb6403912b1dc6cc3ec41f127f7cfe9d5264159e16",
+      "stop": "protection/cfg-cookie",
+      "terminal_shutdown": true
+    },
+    {
+      "cpu": "max,la57=off,+nx,+rdrand",
+      "cpu_trace_sha256": "c43f0a52aabcd412c82a1a63d710c5202109b2c85fd884e51095de4f7719b800",
+      "directory": "closure-bios-on",
+      "firmware": "bios",
+      "rejected_mutations": 76,
+      "serial_sha256": "847bca2747db74f75a7d49fbb38ee5bbf8bee9ec61734a47993e7d1cb6e6171e",
+      "stop": "protection/cfg-dispatch",
+      "terminal_shutdown": true
+    },
+    {
+      "cpu": "max,la57=off,+nx,-rdrand",
+      "cpu_trace_sha256": "e572b25d9c762b9258dbdf4fe8f11ee88461aaafabb629f62fd50a006d64d87c",
+      "directory": "closure-uefi-off",
+      "firmware": "uefi",
+      "rejected_mutations": 57,
+      "serial_sha256": "04e6072efc6fbd2e5d8a3f258c1aefd6fb7cd7dfe39c3e35455c4bdf8139c087",
+      "stop": "protection/cfg-cookie",
+      "terminal_shutdown": true
+    },
+    {
+      "cpu": "max,la57=off,+nx,+rdrand",
+      "cpu_trace_sha256": "ef7d13b0c46090f15aca7a7e1754c6bf41fef141a84778ef070941345bd75393",
+      "directory": "closure-uefi-on",
+      "firmware": "uefi",
+      "rejected_mutations": 76,
+      "serial_sha256": "8901e87eb1a6b9812d8557daac8dc66bb2cd319562038832778689017d33451d",
+      "stop": "protection/cfg-dispatch",
+      "terminal_shutdown": true
+    }
+  ],
+  "firefox_running": false,
+  "import_references": {
+    "code": 154,
+    "data": 6,
+    "delayed": 105,
+    "missing": 27,
+    "ordinary": 806,
+    "providers": 619
+  },
+  "iso_sha256": "eabb5acd313eb9d6666f94be0db142239dc813ba61de1ee48daf5197acbabe77",
+  "kernel_sha256": "a46c51445a1dd76680fa5a05bfca0cfd9ff2a573d63dd054f04c620b05ebe42a",
+  "release": "Firefox 157.0 win64 en-US",
+  "result": "verified pre-entry stops only",
+  "schema": 1,
+  "verified_readonly_images": 5
+}

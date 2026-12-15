@@ -1,0 +1,29 @@
+{
+  "checked_protocol": true,
+  "cpu": "max,la57=off,+nx,+rdrand",
+  "desktop_seconds": 3.65,
+  "desktop_sha256": "a0d0e1950e7b68b45e0bb6388b2b920eee7488335f4bde146b910643318e7278",
+  "elapsed_seconds": 11.6,
+  "firmware": "bios",
+  "guest_disks": 0,
+  "iso": "kamenos-win64-firefox.iso",
+  "iso_sha256": "eabb5acd313eb9d6666f94be0db142239dc813ba61de1ee48daf5197acbabe77",
+  "keyboard_verified": true,
+  "mode": "diagnostic",
+  "network": false,
+  "passed": true,
+  "protections": true,
+  "qemu": {
+    "package": "Debian 1:10.0.13+ds-0+deb13u1",
+    "qemu": {
+      "major": 10,
+      "micro": 13,
+      "minor": 0
+    }
+  },
+  "qemu_exit": 0,
+  "ram_mib": 512,
+  "schema": 1,
+  "serial_sha256": "847bca2747db74f75a7d49fbb38ee5bbf8bee9ec61734a47993e7d1cb6e6171e",
+  "terminal_sha256": "fc15d4650935a8d7534558aee87fdaae0c9348595619423a618d4d9e706d5416"
+}

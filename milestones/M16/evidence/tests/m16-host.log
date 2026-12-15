@@ -1,0 +1,35 @@
+firefox.exe: OK
+mozglue.dll: OK
+msvcp140.dll: OK
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+firefox.exe: 13 exact service sites of 324; IAT untouched
+mozglue.dll: 10 exact service sites of 235; IAT untouched
+msvcp140.dll: 10 exact service sites of 185; IAT untouched
+vcruntime140.dll: 2 exact service sites of 35; IAT untouched
+vcruntime140_1.dll: 2 exact service sites of 27; IAT untouched
+6 authentic initializer tables, 67 guarded frame destinations validated; PE instructions executed: 0
+6 authentic initializer tables, 67 guarded frame destinations validated; PE instructions executed: 0
+CRT init: 4079 checks, 15 exact imports plus private continuation, no leaked VM resources
+firefox.exe: 13 exact service sites of 324; IAT untouched
+mozglue.dll: 10 exact service sites of 235; IAT untouched
+msvcp140.dll: 10 exact service sites of 185; IAT untouched
+vcruntime140.dll: 2 exact service sites of 35; IAT untouched
+vcruntime140_1.dll: 2 exact service sites of 27; IAT untouched
+6 authentic initializer tables, 67 guarded frame destinations validated; PE instructions executed: 0
+6 authentic initializer tables, 67 guarded frame destinations validated; PE instructions executed: 0
+CRT init: 4079 checks, 15 exact imports plus private continuation, no leaked VM resources
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+msvcp140.dll: OK
+Trio ABI: 953564 checks, 1351 DIR64, 224/224 typed fixture slots, 23 direct tails; data-only, no DLL execution.
+Trio ABI: 953564 checks, 1351 DIR64, 224/224 typed fixture slots, 23 direct tails; data-only, no DLL execution.
+firefox.exe: OK
+mozglue.dll: OK
+msvcp140.dll: OK
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+firefox unwind: 62863 checks, 3954 static rows, 412 chains, 682 handlers, 1 leaf table, no PE execution
+firefox unwind: 62863 checks, 3954 static rows, 412 chains, 682 handlers, 1 leaf table, no PE execution
+Threads: PASS 3337 (10/806 conditional slots, real VM, TLS, FLS and scheduler; host frames)
+Pool PASS: 4872 checks, 13/806 direct sites, 36 relay switches, 3 drains

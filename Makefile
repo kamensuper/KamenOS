@@ -86,3 +86,101 @@ test: $(TESTS) build/storetest build/mkfs
 clean:
 	rm -rf build/*.o build/vendor build/host-ssl build/anchors.h build/kamenos.elf build/iso kamenos.iso $(TESTS) build/storetest
 .PHONY: all clean test usb deps
+
+# Private trusted probe fixtures. Included as inert data; normal menu never runs them.
+KWIN_FIXTURE_SRC := compat/fixtures/generate.py $(wildcard compat/fixtures/*.S)
+build/kwin-fixtures/kwin_fixtures.h build/kwin-fixtures/kwin_protections.h &: $(KWIN_FIXTURE_SRC)
+	python3 -B compat/fixtures/generate.py --out build/kwin-fixtures
+build/kwin_probe.o: build/kwin-fixtures/kwin_fixtures.h build/kwin-fixtures/kwin_protections.h
+
+KWIN_ISO := build/kamenos-wincompat.iso
+$(KWIN_ISO): build/kamenos.elf build/rootfs.img compat/kwin-probe.conf compat/package-probe.sh
+	sh compat/package-probe.sh $@
+.PHONY: kwin-iso
+kwin-iso: $(KWIN_ISO)
+
+# Only the separately selected trusted GUI lab compiles the embedded PE.
+KWIN_GUI ?= 0
+KWIN_VIEWER ?= 0
+KWIN_READER ?= 0
+KWIN_FINDER ?= 0
+build/kwin_time.o: $(wildcard compat/wintime/*.c compat/wintime/*.h)
+build/kwin_process.o: $(wildcard compat/startup/*.c compat/startup/*.h)
+ifeq ($(KWIN_GUI),1)
+build/kwin_gui_lab.o: CFLAGS += -DKWIN_GUI_LAB_ENABLED
+ifeq ($(KWIN_READER),1)
+build/kwin_gui_lab.o: CFLAGS += -DKWIN_READER_ENABLED
+build/kwin_gui_lab.o: build/kwin-reader/fixture.h
+ifeq ($(KWIN_FINDER),1)
+build/kwin_gui_lab.o: CFLAGS += -DKWIN_FINDER_ENABLED
+build/kwin_gui_lab.o: build/kwin-finder/fixture.h
+endif
+endif
+ifeq ($(KWIN_VIEWER),1)
+build/kwin_gui_lab.o: CFLAGS += -DKWIN_VIEWER_ENABLED
+build/kwin_gui_lab.o: build/kwin-viewer/fixture.h
+endif
+build/kwin_link.o: compat/dll/kwin_link.c $(wildcard compat/dll/*.h)
+	$(CC) $(CFLAGS) -c $< -o $@
+OBJ += build/kwin_link.o
+build/kamenos.elf: build/kwin_link.o
+build/kwin_gui_lab.o: build/kwin-gui/fixture.h
+endif
+# Project-wide flags vary by GUI build; rebuild its one gated source each mode switch.
+.PHONY: kwin-force
+build/kwin-gui-mode: kwin-force
+	@[ "$$(cat "$@" 2>/dev/null)" = "$(KWIN_GUI):$(KWIN_VIEWER):$(KWIN_READER):$(KWIN_FINDER)" ] || printf '%s\n' "$(KWIN_GUI):$(KWIN_VIEWER):$(KWIN_READER):$(KWIN_FINDER)" > "$@"
+build/kwin_gui_lab.o: build/kwin-gui-mode
+build/kwin-gui/fixture.h: compat/gui-test/fixture.c compat/gui-test/Makefile compat/gui-test/embed.py compat/gui-test/Signal.exe compat/gui-test/SHA256SUMS
+	$(MAKE) -C compat/gui-test all
+.PHONY: kwin-gui-iso
+kwin-gui-iso:
+	$(MAKE) KWIN_GUI=1 build/kamenos.elf build/rootfs.img
+	sh compat/package-probe.sh build/kamenos-win64-gui.iso compat/kwin-gui.conf
+
+include compat/dll/lab.mk
+
+build/kwin-viewer/fixture.h: $(wildcard compat/viewer-test/*)
+	$(MAKE) -C compat/viewer-test all
+.PHONY: kwin-viewer-iso
+kwin-viewer-iso:
+	$(MAKE) KWIN_DLL=1 KWIN_GUI=1 KWIN_VIEWER=1 build/kamenos.elf build/rootfs.img
+	sh compat/package-probe.sh build/kamenos-win64-viewer.iso compat/kwin-viewer.conf
+
+include compat/lifecycle/lab.mk
+include compat/memory/lab.mk
+.PHONY: kwin-process-iso
+kwin-process-iso:
+	$(MAKE) KWIN_MEMORY=1 KWIN_LIFE=1 KWIN_DLL=1 KWIN_GUI=1 KWIN_VIEWER=1 build/kamenos.elf build/rootfs.img
+	sh compat/package-probe.sh build/kamenos-win64-process.iso compat/kwin-process-services.conf
+
+include compat/tls/lab.mk
+include compat/threads/lab.mk
+.PHONY: kwin-runtime-iso
+kwin-runtime-iso:
+	$(MAKE) KWIN_THREADS=1 KWIN_TLS=1 KWIN_MEMORY=1 KWIN_LIFE=1 KWIN_DLL=1 KWIN_GUI=1 KWIN_VIEWER=1 build/kamenos.elf build/rootfs.img
+	sh compat/package-probe.sh build/kamenos-win64-runtime.iso compat/kwin-runtime.conf
+
+build/kwin-reader/fixture.h: $(wildcard compat/reader-test/*) compat/gui-test/embed.py
+	$(MAKE) -C compat/reader-test all
+.PHONY: kwin-reader-iso
+kwin-reader-iso:
+	$(MAKE) KWIN_THREADS=1 KWIN_TLS=1 KWIN_MEMORY=1 KWIN_LIFE=1 KWIN_DLL=1 KWIN_GUI=1 KWIN_VIEWER=1 KWIN_READER=1 build/kamenos.elf build/rootfs.img
+	sh compat/package-probe.sh build/kamenos-win64-reader.iso compat/kwin-reader.conf
+
+include compat/apiset/lab.mk
+include compat/native-tls/lab.mk
+include compat/pipes/lab.mk
+.PHONY: kwin-interop-iso
+kwin-interop-iso:
+	$(MAKE) KWIN_APISET=1 KWIN_NATIVE_TLS=1 KWIN_PIPES=1 KWIN_THREADS=1 KWIN_TLS=1 KWIN_MEMORY=1 KWIN_LIFE=1 KWIN_DLL=1 KWIN_GUI=1 KWIN_VIEWER=1 KWIN_READER=1 build/kamenos.elf build/rootfs.img
+	sh compat/package-probe.sh build/kamenos-win64-interop.iso compat/kwin-interop.conf
+
+build/kwin-finder/fixture.h: $(wildcard compat/finder-test/*) compat/gui-test/embed.py
+	$(MAKE) -C compat/finder-test all
+.PHONY: kwin-finder-iso
+kwin-finder-iso:
+	$(MAKE) KWIN_APISET=1 KWIN_NATIVE_TLS=1 KWIN_PIPES=1 KWIN_THREADS=1 KWIN_TLS=1 KWIN_MEMORY=1 KWIN_LIFE=1 KWIN_DLL=1 KWIN_GUI=1 KWIN_VIEWER=1 KWIN_READER=1 KWIN_FINDER=1 build/kamenos.elf build/rootfs.img
+	sh compat/package-probe.sh build/kamenos-win64-finder.iso compat/kwin-finder.conf
+
+include compat/firefox/launch.mk

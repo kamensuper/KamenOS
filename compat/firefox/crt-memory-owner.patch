@@ -1,0 +1,19 @@
+--- a/kernel/kwin_memory.c
++++ b/kernel/kwin_memory.c
+@@ -435,3 +435,7 @@
+     default: return false;
+     }
+ }
++
++bool kwin_memory_owned_by(const struct kwin_memory *m,const struct kwin_process *p) {
++    return m && p && p->vm && m->process==p && m->vm==p->vm;
++}
+--- a/kernel/kwin_memory.h
++++ b/kernel/kwin_memory.h
+@@ -32,3 +32,6 @@
+ struct kwin_memory *kwin_memory_open(struct kwin_process *process, u32 image_size);
+ bool kwin_memory_call(struct kwin_memory *memory, struct regs *r);
+ void kwin_memory_close(struct kwin_memory *memory);
++
++/* Trusted callers only. Prevent mixing memory metadata across processes. */
++bool kwin_memory_owned_by(const struct kwin_memory *memory,const struct kwin_process *process);

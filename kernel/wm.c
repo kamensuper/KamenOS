@@ -521,7 +521,17 @@ static void mouse_wheel(int amount) {
 static void key_event(kev_t *k) {
     u16 c = k->code; u8 m = k->mods;
     if (c == K_SUPER) { if (k->down) super_clean = true; else if (super_clean) { super_clean = false; panel_menu(0); } return; }
-    if (!k->down) { if (c == ' ') mk_btn &= ~1; else if (c == '/') mk_btn &= ~2; return; }
+    if (!k->down) {
+        if (c == ' ') mk_btn &= ~1; else if (c == '/') mk_btn &= ~2;
+        /* Native widgets are press-only. An opted-in focused client may
+         * also consume releases; never redirect shell/menu keystrokes. */
+        if (!menu_active() && !mouse_keys && focus && wm_valid(focus) &&
+            (focus->flags & WF_KEYUP) && visible(focus)) {
+            event_t e = { .type = EV_KEYUP, .key = c, .mods = m };
+            send(focus, &e);
+        }
+        return;
+    }
     super_clean = false;
     if (mouse_keys && !(m & (MOD_CTRL | MOD_ALT | MOD_SUPER))) {
         int step = (m & MOD_SHIFT) ? 1 : 12;

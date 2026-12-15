@@ -1,0 +1,60 @@
+[   0.011] KamenOS 1.0 starting, firmware: legacy BIOS
+[   0.012] cpu: QEMU TCG CPU version 2.5+ (AuthenticAMD), tsc 2595 MHz, timer irq alive
+[   0.013] mem: 511 MiB installed, 391 MiB usable, heap 366 MiB
+[   0.013] video: 1024x768, 32 bpp, pitch 4096
+[   0.013] cmdline: "kwin-probe kwin-protect kwin-ff-trio"
+[   0.013] KWIN: begin
+[   0.016] KWIN: marker pass cpl=3 exit=42 token=4b57494e
+[   0.017] KWIN: fault pass cpl=3 vector=6 rip=401000
+[   0.018] KWIN: console bytes=18 text=KWIN-WRITEFILE-OK
+[   0.018] KWIN: writefile pass cpl=3 exit=42
+[   0.019] KWIN: repeat pass cpl=3 exit=42 token=4b57494e
+[   0.019] KWIN: summary pass=4 fail=0
+[   0.019] KWIN: protect nx pass cpl=3 vector=14 err=15 rip=6fffffd8 cr2=6fffffd8
+[   0.020] KWIN: protect readonly pass cpl=3 vector=14 err=7 rip=401000 cr2=401000
+[   0.020] KWIN: protections pass=2 fail=0
+[   0.059] KWIN-FF: source firefox.exe bytes=1081984 sha256=6a6175344a8cb4215d3c5202f718531adc0c13828e36f47a13a934cee61c0c7b
+[   0.085] KWIN-FF: source mozglue.dll bytes=736384 sha256=b70e0997bd8e7ea3e5caf90c84e33c07272e1ee11dba21ab16b596111019b2c4
+[   0.106] KWIN-FF: source msvcp140.dll bytes=643512 sha256=7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca
+[   0.113] KWIN-FF: source vcruntime140.dll bytes=178616 sha256=d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7
+[   0.115] KWIN-FF: source vcruntime140_1.dll bytes=50112 sha256=a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e
+[   0.122] KWIN-FF: pe firefox.exe image=1089536 base=140000000 entry=3aeb0 dirs=367f normal=324 delay=78 ordinals=5 cfg=303
+[   0.126] KWIN-FF: pe mozglue.dll image=757760 base=180000000 entry=53640 dirs=367f normal=235 delay=27 ordinals=1 cfg=553
+[   0.131] KWIN-FF: pe msvcp140.dll image=643072 base=181000000 entry=60710 dirs=147f normal=185 delay=0 ordinals=0 cfg=1209
+[   0.132] KWIN-FF: pe vcruntime140.dll image=180224 base=182000000 entry=1ba60 dirs=147f normal=35 delay=0 ordinals=0 cfg=107
+[   0.133] KWIN-FF: pe vcruntime140_1.dll image=49152 base=183000000 entry=44a0 dirs=147f normal=27 delay=0 ordinals=0 cfg=14
+[   0.222] KWIN-FF: link firefox.exe code=86 data=2 providers=232 missing=4 first=kernel32.dll!CreateProcessW
+[   0.268] KWIN-FF: link mozglue.dll code=45 data=4 providers=186 missing=0 first=none
+[   0.306] KWIN-FF: link msvcp140.dll code=18 data=0 providers=167 missing=0 first=none
+[   0.315] KWIN-FF: link vcruntime140.dll code=0 data=0 providers=35 missing=0 first=none
+[   0.319] KWIN-FF: link vcruntime140_1.dll code=5 data=0 providers=22 missing=0 first=none
+[   0.368] KWIN-FF: runtime leaf=3 dir64=196 defaults=3 eh=15 typed=35/35 private-iat=35 active=0
+[   0.469] KWIN-FF: policy candidates=1311 fid-denied=6 export-denied=865 override-pending=4
+[   1.452] KWIN-FF: dryframe images=5 slots=10 check=1311 dispatch=1311 deny=1750 negative=4452 live=0
+[   1.466] KWIN-FF: cfg-control cpl=3 check=1 dispatch=1 provider=1 deny=4 pe=0
+[   1.466] KWIN-TRIO: guard targets=1311 entropy=1 seeded=1
+[   2.014] KWIN-TRIO: admitted=3,4,2 entries=18201ba60,1830044a0,181060710 services=224 direct=23 private-iat=247 sealed=1 other-pe=0
+[   2.033] KWIN-TRIO: attach index=3 status=0 cs=23 vector=80 rip=6000e04d result=1 calls=4 services=3 cfg=0 refused=0 ok=1
+[   2.049] KWIN-TRIO: attach index=4 status=0 cs=23 vector=80 rip=6000e09d result=1 calls=4 services=3 cfg=0 refused=0 ok=1
+[   4.454] KWIN-TRIO: attach index=2 status=0 cs=23 vector=80 rip=6000e0ed result=1 calls=357 services=235 cfg=64 refused=0 ok=1
+[   5.296] KWIN-TRIO: detach index=2 status=0 cs=23 vector=80 rip=6000e0ed result=1 calls=133 services=54 cfg=34 refused=0 ok=1
+[   5.315] KWIN-TRIO: detach index=4 status=0 cs=23 vector=80 rip=6000e09d result=1 calls=4 services=2 cfg=0 refused=0 ok=1
+[   5.335] KWIN-TRIO: detach index=3 status=0 cs=23 vector=80 rip=6000e04d result=1 calls=4 services=2 cfg=0 refused=0 ok=1
+[   5.335] KWIN-TRIO: phase=complete attached=0 complete=1 browser=0
+[   5.461] KWIN-TRIO: STOP stage=runtime-trio reason=returned complete=1 browser=0 published=0 reclaimed=1
+[   5.464] pci: 5 devices
+[   5.464] pci 00:00.0 8086:29c0 Intel - Host bridge
+[   5.465] pci 00:01.0 1234:1111 QEMU - Display controller
+[   5.465] pci 00:1f.0 8086:2918 Intel - ISA bridge
+[   5.465] pci 00:1f.2 8086:2922 Intel - SATA controller (AHCI)
+[   5.465] pci 00:1f.3 8086:2930 Intel - SMBus controller
+[   5.465] apic: LINT0 set to ExtINT (xapic)
+[   5.467] acpi: rev 0, 5 tables, soft-off available, reset register available
+[   5.489] ps2: keyboard ready, pointer present with wheel, input by interrupt
+[   5.489] usb: no controller in use
+[   5.494] idle: timer armed for the next deadline (55 ms at most)
+[   5.497] falsfs: mounted "kamenos-root" from ram0, 21665 of 24576 blocks free
+[   5.498] net: no supported wired adapter
+[   5.541] notice: Live session: files and settings are temporary
+[   5.541] desktop: started at 1024x768, theme "Granite"
+[  13.156] power: shutdown requested from a terminal

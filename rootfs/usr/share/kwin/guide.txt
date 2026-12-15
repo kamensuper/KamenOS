@@ -1,0 +1,20 @@
+A SMALL ATLAS OF KAMENOS
+01   Start with the desktop.
+
+The panel at the top opens applications and folders.
+The panel below holds your open windows.
+Select a title bar to bring a window forward.
+Drag that bar to move the window across the desk.
+
+Try Alt + F10 to make this page fill the workspace.
+Use it again to return to the original size.
+02   Look inside the live session.
+
+Press Alt + F4 to close this reader.
+Press Ctrl + Alt + T to open the terminal.
+Type uname -a to see the running system.
+Type cat /usr/share/kwin/guide.txt to find this page.
+
+This copy is on the boot image, not a network drive.
+Changes in a live session disappear on poweroff.
+Type poweroff in the terminal when you are finished.
