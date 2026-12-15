@@ -40,6 +40,17 @@ class Profile:
         self.at = lambda rva, n: ReadOnlyPE.at(self, rva, n)
         require(struct.unpack_from("<I", self.data, self.opt+16)[0] == DLL,
                 "wrong XUL entry")
+        # Resolve the named bootstrap export independently, before the VM.
+        directory, = struct.unpack_from("<I", self.data, self.opt+112)
+        exports = self.at(directory, 40)
+        count, functions, names, ordinals = struct.unpack_from("<4I", self.data, exports+24)
+        targets = []
+        for i in range(count):
+            rva, = struct.unpack_from("<I", self.data, self.at(names + i*4, 4))
+            if self.data.startswith(b"XRE_GetBootstrap\0", self.at(rva, 17)):
+                idx, = struct.unpack_from("<H", self.data, self.at(ordinals + i*2, 2))
+                targets.append(struct.unpack_from("<I", self.data, self.at(functions + idx*4, 4))[0])
+        require(targets == [XRE], "wrong XRE_GetBootstrap export")
         size = struct.unpack_from("<I", self.data, self.opt+56)[0]
         require(base % 65536 == 0 and base >= 0x100000000 and base+size < 1 << 47 and
                 (base+size <= EXE or base >= EXE + 0x10A000) and
@@ -129,12 +140,14 @@ def frames(raw, profile, decode, partial=False):
     return result
 
 
-def _paint(rows, i, hwnd):
+def _paint(rows, i, hwnd, proc):
     """Match both real paint service returns, not just posted messages."""
     surface = None
     for j in range(i+1, len(rows)-1):
         call, post = rows[j:j+2]
         pc = call["RIP"]
+        if pc == proc and call["RCX"] == hwnd and call["RDX"] in (2, 15, 0x82):
+            return None
         if pc not in (BEGIN, END) or call["RCX"] != hwnd:
             continue
         if not (post["RIP"] == pc+7 and call["RSP"] == post["RSP"] and call["RDX"]):
@@ -194,8 +207,8 @@ def window(rows, proc):
                     win["shown"] = wp == 1
                 elif msg == 5:
                     win["size"] = wp != 1 and lp & 65535 >= 160 and (lp >> 16) & 65535 >= 166
-                elif msg == 15:
-                    end = _paint(rows, i, h)
+                elif msg == 15 and win.get("shown") and win.get("size"):
+                    end = _paint(rows, i, h, proc)
                     if end is not None and (not win["paints"] or win["paints"][-1] < i):
                         win["paints"].append(end)
                 elif msg == 0x100 and 65 <= wp <= 79:
@@ -212,7 +225,8 @@ def window(rows, proc):
 def evidence(rows, profile):
     """Keep distinct entry, post-execution, XRE and window milestones."""
     report = dict(firefox_exe=False, launcher_main=False, xul_mapped=None, xul_executed=False,
-                  xre_get_bootstrap=False, firefox_window=False, window_closed=False)
+                  xre_get_bootstrap=False, firefox_window=False, window_closed=False,
+                  window_visible=False)
     pcs = [r["RIP"] for r in rows]
 
     def match(sequence, after=0):
@@ -257,5 +271,7 @@ def evidence(rows, profile):
         return report, None, None
     h, win = window(rows[i+2:], profile.proc)
     if win:
-        report.update(firefox_window=True, window_closed="closed" in win)
+        report.update(firefox_window=True, window_closed="closed" in win,
+                      window_visible=win["shown"] and win["size"] and
+                      "closed" not in win and "destroy" not in win)
     return report, h, win

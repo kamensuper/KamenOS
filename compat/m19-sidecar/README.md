@@ -1,6 +1,6 @@
 # M19 sidecar · signed launcher, not a browser demo
 
-**Verified in fresh offline QEMU boots:** unmodified Firefox 157.0 win64
+**Verified in the previous c002 offline QEMU boots:** unmodified Firefox 157.0 win64
 en-US reached launcher main on BIOS and UEFI. No signed xul.dll execution,
 Firefox-owned window, local page or screenshot. The User32 and GDI guest
 checks below are independent lab programs, not evidence of Firefox running.
@@ -13,6 +13,41 @@ existing files, PE admission, the loader, signed inputs or main branches.
 The supplied **M19-Launcher-Route** ZIP is a separate, read-only input:
 718 source files match M18, 27 changed and 13 are new. No unpublished
 successor branch is assumed.
+
+## c003 handoff · no new guest boots
+
+Parent: `m19-sidecar/c002` at `3af93d918d79239f34e72a515aa8583a0bc78dc5`.
+The original guest receipts below are unchanged. No newer NSS checkpoint
+was available. Confirm that source/commit and its exact stop before
+transferring any conclusion from this older route.
+
+- **Main team, current actionable boundary:** the signed path's second
+  folder lookup is not simply a missing shell32 provider. In the new
+  [host reproduction](startup/README.md), the MOZ name resolves but
+  `kwin_ff_late_observe` rejects it. No MOZ grant is issued. Review the
+  dynamic caller and guarded invocation separately from the EXE delay cell.
+  Independently, the supplied host profile reports error 2 for the
+  dependency list and error 87 for flag 8 even on registered mozglue;
+  flag 0 returns that module. These are not observations on a newer build.
+- **Imports:** two fresh authenticated inventories verify 645 ordinary
+  external gap slots across four DLLs, 535 distinct requests (470 XUL,
+  65 additional). This is unrelated to XUL's 535 **delayed** slots.
+  Ten new late-only helpers do not close any ordinary gap.
+- **Static XUL, not runtime:** a GetDeviceCaps(38) site selects the
+  BitBlt bit, conditionally two stretch bits. There are 55 sampled paint
+  calls, including 15 GetDC(NULL) setups. None of the sampled
+  PeekMessageW literals uses the high queue mask. Keep that change
+  optional, not a demonstrated blocker.
+- **Combined host checks:** stock, USER32-only, GDI-only and both, on
+  M18 and supplied M19, optimized and ASan/UBSan (16 runs). In one
+  checked VM the posted wake survived an input peek exactly when the
+  USER32 proposal was present. RASTERCAPS changed from 0 to 0x2809 only
+  with the GDI proposal. The pixel copy worked in all variants. No
+  production source was edited and no combined guest has been booted.
+- **Acceptance:** all eight archived EXE transcripts passed, eight
+  modified controls failed. The launch-only ISO failed Gecko preflight
+  as expected. The new first-mismatch labels are host-tested only; they
+  cannot recover the reason for the earlier rejected UEFI run.
 
 ## What stopped
 
@@ -93,7 +128,7 @@ python3 -B "$d/window/check.py"
 ```
 
 The provider census also needs OpenSSL development headers. All 7 startup,
-13 acceptance and 5 integration unit tests passed. Host inputs do not
+15 acceptance and 5 integration unit tests passed. Host inputs do not
 count as guest execution. To reproduce the isolated loader-flag result:
 
 ```sh
@@ -105,6 +140,34 @@ probe="$PWD/compat/m19-sidecar/startup/load_flags.c"
     kernel/kwin_vm.c kernel/kwin_pe.c compat/dll/kwin_link.c compat/dll/kwin_dll.c \
     compat/dll/kwin_dll_vm.c -o "$WORK/load_flags" && "$WORK/load_flags"
 )
+```
+
+## c003 replay · host only
+
+Use the same variables as above and an existing private route build.
+`$WORK/source` is the staged M19 tree with its launcher ISO. The joint
+check needs GNU patch, make, GCC, Pillow and fonts. The XUL site checks
+need GNU objdump. All commands are offline, with no new guest boot.
+
+```sh
+d=compat/m19-sidecar
+python3 -B "$d/integration/combined.py" --route "$M19_PACKAGE"
+python3 -B "$d/startup/check_host.py" --m19 "$M19_PACKAGE" --repo "$WORK/source" \
+  --release "$RELEASE" --inputs "$WORK/inputs"
+python3 -B "$d/acceptance/replay_controls.py" --repo "$PWD"
+python3 -B "$d/acceptance/replay_controls.py" --route "$M19_PACKAGE" --repo "$WORK/source" \
+  --launcher-iso "$WORK/source/build/kamenos-win64-exe.iso" \
+  --release "$RELEASE" --inputs "$WORK/inputs"
+python3 -B "$d/imports/inventory.py" --core "$RELEASE/core" --release "$RELEASE" \
+  > "$WORK/m18-ranked.json"
+python3 -B "$d/imports/inventory.py" --core "$RELEASE/core" --release "$RELEASE" \
+  --source "$M19_PACKAGE/source" > "$WORK/m19-ranked.json"
+python3 -B "$d/imports/check_reports.py" "$WORK/m18-ranked.json" "$WORK/m19-ranked.json"
+python3 -B "$d/imports/check_reports.py" "$WORK/m18-ranked.json" "$WORK/m19-ranked.json" \
+  --tsv > "$WORK/ordinary-gaps.tsv"
+for check in window/peek_sites render/caps_site render/paint_sites; do
+  python3 -B "$d/$check.py" "$RELEASE/core/xul.dll" || exit 1
+done
 ```
 
 ## Handoff by owner

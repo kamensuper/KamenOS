@@ -101,12 +101,9 @@ def locate(rgb, width, height, seed, keys=""):
         if not all(rgb[off + j*stride:off + j*stride + len(ANCHOR)] == ANCHOR
                    for j in range(1, BAND)):
             continue
-        for i, pixel in enumerate(wanted):
-            at = off + (BAND + (i // SIDE) * STEP + STEP // 2) * stride
-            at += 3 * ((i % SIDE) * STEP + STEP // 2)
-            if rgb[at:at+3] != pixel:
-                break
-        else:
+        if all(rgb[off+(BAND+j)*stride:off+(BAND+j)*stride+WIDTH*3] ==
+               b"".join(pixel * STEP for pixel in wanted[(j//STEP)*SIDE:(j//STEP+1)*SIDE])
+               for j in range(WIDTH)):
             hits.append((x, y))
     return hits[0] if len(hits) == 1 else None
 

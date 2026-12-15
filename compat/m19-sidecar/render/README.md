@@ -79,6 +79,25 @@ SetDIBits/SetDIBitsToDevice, GPU support or alpha blending. See Microsoft's
 [GetDeviceCaps contract](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-getdevicecaps)
 and [WinSDK flag definitions](https://github.com/microsoft/win32metadata/blob/main/generation/WinSDK/RecompiledIdlHeaders/um/wingdi.h#L1972-L1989).
 
+### Static call-site cross-check
+
+```sh
+python3 -B compat/m19-sidecar/render/caps_site.py "$FF_RELEASE/core/xul.dll"
+```
+
+With GNU objdump 2.44, both source revisions verified one direct reference
+to the delay IAT entry for GetDeviceCaps, inside a single **pinned** x64
+runtime-function record. The integer argument immediately before this
+call is 38 (RASTERCAPS). The local arithmetic selects RC_BITBLT (0x1)
+and, in a conditional block, RC_STRETCHBLT (0x800) and RC_STRETCHDIB
+(0x2000). This is stronger than a name match but **not** a recorded call,
+a caller reachability proof, or a claim that the first page requires all
+three capabilities. RC_BITMAP64 (0x8) follows from the tested bitmap
+size, not this call-site analysis. No instruction dump is emitted.
+An unrecognized input was rejected before disassembly.
+References: [Microsoft PE format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)
+and [Win64 argument and register rules](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention).
+
 ### Reproduce offline
 
 Use a **disposable, clean full source copy** with matching limine/ and
@@ -145,3 +164,16 @@ above and produced identical audit JSON (SHA-256
 | before | UEFI | 0 | 38 | `5cddb14f9386a5cbe16b2b441c2ccd8eaa0016c1911d845c16522885c13fb485` |
 | after | BIOS | 0x2809 | 0 | `99d2233d68f2cbf129a364a440547daa0c56070c0dfb0323312e7b1acb137c0a` |
 | after | UEFI | 0x2809 | 0 | `8f63e5f1752e9875ae195baa9543d86a38131ba18dd3ad8fc588bc943520b624` |
+
+### Matched M18 controls
+
+Four further CPL3 boots on the pinned original source gave the same
+mask/exit transitions and the same 35 calls and zero windows per run.
+The PE digest matched the M19 fixture; 48/48 altered controls were rejected.
+
+| Source | Firmware | Mask | Exit | Serial SHA-256 |
+| --- | --- | --- | ---: | --- |
+| before | BIOS | 0 | 38 | `d16cea9c40486988f112a3d7111dbac29f552bb840d44a158875132e95c881ee` |
+| before | UEFI | 0 | 38 | `21d00389fbd16561b173126d898329ecf4ea48b4cfe3b2b20986beeaf46263c8` |
+| after | BIOS | 0x2809 | 0 | `cd9b99d76d218d445d006ee8c96335a6c37d737548790e91a098c1e309311f61` |
+| after | UEFI | 0x2809 | 0 | `2ec378177159bf2163c2e1bcb1093618a89564ca4cb01357f191f04a88c11a1e` |

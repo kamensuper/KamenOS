@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import json
+from itertools import zip_longest
 import os
 from pathlib import Path
 import shutil
@@ -117,6 +118,83 @@ def boot(args, result, filt):
                         proc.wait()
 
 
+# This vocabulary is deliberately closed. Never echo a guest line, exception
+# detail, address, argument or register image into a shareable result.
+LABELS = {
+    "cmdline:": "boot.command", "KWIN:": "boot.controls",
+    "KWIN-FF: source ": "FF.source", "KWIN-FF: pe ": "FF.pe",
+    "KWIN-FF: link ": "FF.link", "KWIN-FF: runtime ": "FF.runtime",
+    "KWIN-FF: policy ": "FF.policy", "KWIN-FF: dryframe ": "FF.dryframe",
+    "KWIN-FF: cfg-control ": "FF.cfg-control", "KWIN-MOZ: guard ": "MOZ.guard",
+    "KWIN-EXE: admitted=": "EXE.admission", "KWIN-EXE: attach ": "EXE.attach",
+    "KWIN-EXE: application slot=1 ": "EXE.tls1", "KWIN-EXE: application slot=2 ": "EXE.tls2",
+    "KWIN-EXE: application slot=0 ": "EXE.main", "KWIN-EXE: phase=": "EXE.phase",
+    "KWIN-EXE: STOP ": "EXE.stop",
+}
+REFUSALS = {"242": "GetProcAddress", "3c5": "IsWow64Process", "0": "none"}
+FIELDS = ("status", "calls", "services", "cfg", "refused", "returned", "complete",
+          "browser", "phase", "stage", "reason", "reclaimed", "published")
+
+
+def first_mismatch(expected, observed):
+    def describe(line):
+        if line is None:
+            return {"case": "absent"}, {}
+        label = next((name for prefix, name in LABELS.items() if line.startswith(prefix)), "unknown")
+        info, fields = {"case": label}, {}
+        if label.startswith("EXE."):
+            for word in line.split():
+                name, sep, value = word.partition("=")
+                if sep and name in FIELDS:
+                    fields[name] = value if name not in fields else None
+            if "refused" in fields:
+                info["refusal"] = REFUSALS.get(fields["refused"], "unknown")
+        return info, fields
+
+    for number, (a, b) in enumerate(zip_longest(expected, observed), 1):
+        if a != b:
+            before, left = describe(a)
+            after, right = describe(b)
+            return dict(row=number, expected=before, observed=after,
+                        changed_fields=[k for k in FIELDS if left.get(k) != right.get(k)])
+    return None
+
+
+def transcript(oracle, raw, fw, rows, result):
+    from boot_firefox import COMMAND, serial
+    try:
+        oracle.check_log(raw, fw, rows)
+    except ValueError as exc:
+        if str(exc) == "unexpected EXE transcript":
+            lines = [serial.TIMESTAMP.sub("", serial.OVMF.sub("", line.rstrip("\r")))
+                     for line in raw.decode("utf-8", "replace").split("\n")]
+            observed = [s for s in lines if s.startswith("cmdline:") or "KWIN" in s]
+            command_line = COMMAND.replace("kwin-firefox", "kwin-ff-exe")
+            expected = [command_line, *serial.SUITE, *serial.PROTECTIONS, *rows]
+            result["first_mismatch"] = first_mismatch(expected, observed)
+        raise
+
+
+def failure(exc):
+    if str(exc) in {
+        "unexpected EXE transcript", "failed guest controls", "wrong firmware",
+        "missing desktop, recovery or shutdown", "missing KamenOS ISO",
+        "missing official release directory", "missing five-file launcher closure",
+        "missing ovmf_code", "missing ovmf_vars", "same OVMF files",
+        "wrong QEMU filter or missing executable bit", "no clean keyboard shutdown",
+        "no unique pinned XUL payload in ISO; not a Gecko build",
+        "trace size limit reached", "no signed launcher-main proof",
+        "invalid XUL base or overlap with launcher closure", "wrong xul.dll",
+        "WndProc not a signed XUL runtime function", "different native HWND",
+        "no KamenOS desktop", "no signed Gecko evidence", "no fresh local HTML pattern",
+        "no keyboard-driven repaint on the same window", "no browser window close",
+    }:
+        return str(exc)
+    if isinstance(exc, OSError) and exc.strerror:
+        return type(exc).__name__ + ": " + os.strerror(exc.errno) if exc.errno else type(exc).__name__
+    return type(exc).__name__ + " during private verification"
+
+
 def launcher(args, result):
     """Reuse the pinned PE, serial, TCG and mutation oracles, NOT the screenshot driver."""
     import boot_exe
@@ -139,7 +217,8 @@ def launcher(args, result):
     with boot(args, result, boot_exe.FILTER) as vm:
         vm.poweroff()
         raw, serial = vm.read("entry.log"), vm.read("serial.log")
-    oracle.check_log(serial, fw, rows)
+    result.update(cpu_trace_sha256=sha(raw), serial_sha256=sha(serial))
+    transcript(oracle, serial, fw, rows, result)
     require(0 < len(raw) < LIMIT, "invalid CPU trace")
     if args.profile == "route" and rng:
         entries = oracle.delays.cold_entries(pes)
@@ -154,7 +233,7 @@ def launcher(args, result):
             "unexpected EXE result or missing controls")
     result.update(firefox_exe=rng, launcher_main=rng, xul_mapped=False, xul_executed=False,
                   firefox_window=False, local_page=False, keyboard_shutdown=True,
-                  cpu_trace_sha256=sha(raw), serial_sha256=sha(serial), negative_controls=len(controls),
+                  negative_controls=len(controls),
                   transitions=proof.get("transitions"), service_entries=proof.get("service_entries"),
                   blocked_service=proof.get("blocked_service"), blocked_op=proof.get("blocked_op"),
                   observed_cold_resolutions=proof.get("delays", {}).get("observed_cold_resolutions"),
@@ -192,9 +271,7 @@ def run(args, fw, rng):
         result["verified"] = True
     except Exception as exc:
         # Keep raw traces, register dumps, GPG diagnostics and output private.
-        result["error"] = (str(exc) if isinstance(exc, (ValueError, TimeoutError, ImportError))
-                           else type(exc).__name__ + (": " + exc.strerror if
-                                isinstance(exc, OSError) and exc.strerror else ""))
+        result["error"] = failure(exc)
     return result
 
 

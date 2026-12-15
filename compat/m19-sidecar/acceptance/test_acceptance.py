@@ -100,6 +100,13 @@ class Gate(unittest.TestCase):
             with self.subTest(n=n):
                 self.assertFalse(self.proof(states()+callbacks()[:n])["firefox_window"])
 
+    def test_hidden_or_destroying_window_not_live(self):
+        for event in (cpu(F.proc, SP, H, 5, 1, 0), cpu(F.proc, SP, H, 24, 0, 0)):
+            p = self.proof(states()+callbacks()[:13]+[event])
+            self.assertTrue(p["firefox_window"])
+            self.assertFalse(p["window_visible"])
+        self.assertFalse(self.proof(states()+callbacks()[:-1])["window_visible"])
+
     def test_parser_rejects_unbound_or_torn_cpu_samples(self):
         # Deliberately non-QEMU strings, decoded by a test-only lambda.
         sample = b"RAX=test\nEFER=test\n"
@@ -142,8 +149,9 @@ class Page(unittest.TestCase):
             w = page.WIDTH
             data = bytearray(page.ANCHOR*page.BAND + b"\0"*(w*w*3))
             for i, pixel in enumerate(page.cells(self.seed, keys)):
-                pos = (page.BAND + i//8*20+10)*w + i%8*20+10
-                data[pos*3:pos*3+3] = pixel
+                for y in range(page.STEP):
+                    pos = (page.BAND + i//8*20+y)*w + i%8*20
+                    data[pos*3:pos*3+60] = pixel * page.STEP
             return data
 
         def match(buf, seed, keys):
@@ -169,6 +177,21 @@ class Runner(unittest.TestCase):
             self.assertIn("media=cdrom,format=raw,readonly=on", cli[cli.index("-drive")+1])
             self.assertEqual(cli.count("-drive"), 3 if uefi else 1)
             self.assertFalse({"-net", "-netdev", "-virtfs", "-hda", "-snapshot"} & set(cli))
+
+    def test_diagnostics_use_fixed_labels_and_no_private_values(self):
+        before = ["cmdline:", "KWIN-EXE: application slot=0 refused=242 calls=608"]
+        after = ["cmdline:", "KWIN-EXE: application slot=0 refused=3c5 calls=private RIP=private"]
+        mismatch = check.first_mismatch(before, after)
+        self.assertEqual(mismatch["row"], 2)
+        self.assertEqual(mismatch["expected"]["refusal"], "GetProcAddress")
+        self.assertEqual(mismatch["observed"]["refusal"], "IsWow64Process")
+        self.assertEqual(mismatch["changed_fields"], ["calls", "refused"])
+        self.assertNotIn("private", json.dumps(mismatch))
+        after[1] = "private"
+        self.assertEqual(check.first_mismatch(before, after)["observed"], {"case": "unknown"})
+        self.assertEqual(check.first_mismatch(before, [])["observed"], {"case": "absent"})
+        self.assertIsNone(check.first_mismatch(before, before))
+        self.assertNotIn("SECRET_RAW", check.failure(ValueError("ABI mismatch RIP=SECRET_RAW")))
 
     def test_missing_image_never_becomes_a_pass(self):
         with tempfile.TemporaryDirectory() as tmp:

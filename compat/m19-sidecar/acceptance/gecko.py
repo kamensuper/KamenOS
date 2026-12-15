@@ -63,10 +63,12 @@ def sample(vm, result, seed, keys=""):
     """Read QMP into anonymous RAM only, after proving a signed live window."""
     require(all(result.get(k) is True for k in (
         "firefox_exe", "launcher_main", "xul_executed", "xre_get_bootstrap",
-        "firefox_window")) and result.get("window_closed") is False,
+        "firefox_window", "window_visible")) and result.get("window_closed") is False,
         "refusing to sample an unqualified display")
     from PIL import Image
     fd = vm.frame_fd
+    require(os.path.samefile(f"/proc/{vm.process.pid}/fd/{fd}", f"/proc/self/fd/{fd}"),
+            "QEMU did not inherit the anonymous frame descriptor")
     os.ftruncate(fd, 0)
     try:
         vm.monitor.cmd("screendump", filename=f"/proc/self/fd/{fd}", format="png")
@@ -106,7 +108,7 @@ def run_gecko(args, result, boot):
                 # A legitimate stop can prove an earlier step, never a page.
                 return "stopped"
             if profile.proc:
-                return "window" if hwnd and win and not result["window_closed"] else None
+                return "window" if hwnd and win and result["window_visible"] else None
             return "executed" if result["xul_executed"] else None
 
         def guest_identity(log):

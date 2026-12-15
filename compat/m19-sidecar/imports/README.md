@@ -115,3 +115,29 @@ P5 local-page delayed subset; P6 remaining delayed; P8 preserve policy;
 P9 existing bundled exports. Within a tier, prioritize use by more of these
 four DLLs, then direct XUL and descriptor order. This is structural triage,
 not a call trace. Dynamic lookups and actual first execution are separate.
+
+## Regression check and compact work list
+
+After **both** full replays with --release above:
+
+```sh
+check=compat/m19-sidecar/imports/check_reports.py
+python3 -B "$check" "$out/m18.json" "$out/m19.json"
+python3 -B "$check" "$out/m18.json" "$out/m19.json" --tsv > "$out/ordinary-gaps.tsv"
+```
+
+This checks report consistency against the two frozen row hashes, recomputes
+per-image summaries, verifies slot coverage, and checks the denial set and
+delayed page shortlist. It does not authenticate the input binaries again.
+The TSV keeps normal external gaps only, grouped by exact DLL and name or
+ordinal. It includes every consumer image and zero-based table index.
+Only regenerate the pins after reviewing changes in a new source profile.
+
+Across XUL, NSS3, gkcodecs and lgpllibs there are 645 ordinary gap slots
+but only **535 distinct requests**: 470 from XUL and 65 additional ones.
+89 are shared (69 by two DLLs, 19 by three, one by all four). The count
+of 535 here is coincidentally the same as the number of direct XUL **delay**
+slots. Neither late-only helpers nor names on other contracts satisfy these
+normal requests. M18 has 16 late-only and 519 without either route; M19
+has 26 and 509. All ten differences are ADVAPI32 late-only additions,
+nine direct and one dependency-only. No ordinary gap closes by this measure.

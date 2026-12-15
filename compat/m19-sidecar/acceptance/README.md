@@ -14,6 +14,8 @@ d=compat/m19-sidecar/acceptance
 python3 -B -m unittest discover -s "$d" -p 'test_*.py'
 python3 -B "$d/archive.py"
 python3 -B "$d/archive.py" --route "$M19_PACKAGE"
+python3 -B "$d/replay_controls.py"
+python3 -B "$d/replay_controls.py" --route "$M19_PACKAGE" --repo "$M19_PACKAGE/source"
 ~~~
 
 The first command uses host-only controls (invented state dictionaries and
@@ -22,6 +24,9 @@ manifest and 13 EXE evidence files in, respectively, the M18 checkout
 (a27f3a930d1dd6ef671d34c9a9d37f27dd81d4bb) and the separately supplied M19
 ZIP, extracted at M19_PACKAGE. They do **not** replay CPU traces or boot.
 Do not use the M18 standalone ZIP staging layout for the branch root.
+The final two commands call each original serial oracle on all four
+archived EXE transcripts and four altered in-memory copies. They verify
+the new fail-closed diagnostic without reading or replaying raw CPU records.
 
 ## Live replay
 
@@ -94,6 +99,24 @@ The first fresh M19 replay matched the provided kernel SHA-256
 BIOS/UEFI each rejected 88 altered records on and 10 off. Both original
 launcher builds end before XUL, a Firefox window, or a page. A newer
 checkpoint cannot be inferred from these numbers.
+
+A subsequent integration rerun rejected one UEFI entropy-on transcript;
+a fresh run on the identical ISO with the unchanged checker passed.
+The cause is **unknown**. Preserve both outcomes. The subsequent diagnostic
+adds a first mismatch row and fixed labels for future failures, not raw
+lines, values, registers or an override. The original oracle still rejects
+the run. These diagnostic changes have host replay coverage, not another
+live four-boot result.
+
+After the exact archived M19 ELF has been rebuilt, this optional host-only
+control checks that the real launch-only image fails Gecko preflight.
+It requires the original pinned core/xul.dll staged under RELEASE and uses
+a test-only filter address, not an actual or proposed mapping:
+
+~~~sh
+python3 -B "$d/replay_controls.py" --route "$M19_PACKAGE" --repo "$repo" \
+  --launcher-iso "$iso" --release "$RELEASE" --inputs "$work/inputs"
+~~~
 
 ## Future Gecko build: separate positive gate, not a loader
 
