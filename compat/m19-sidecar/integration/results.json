@@ -1,0 +1,440 @@
+{
+  "scope": "Sanitized summary, not a replayable trace. Only the launcher groups ran original Firefox. No xul.dll execution, Firefox window, page or screenshot.",
+  "launcher_first_run": [
+    {
+      "firmware": "bios",
+      "rdrand": false,
+      "qemu": {
+        "major": 10,
+        "micro": 13,
+        "minor": 0
+      },
+      "iso_sha256": "e85e521b6c1efdc81ed262388cdb8b8d0a5626ccd58af9ede64277f9a3ae09e6",
+      "kernel_sha256": "0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e",
+      "verified": true,
+      "keyboard_shutdown": true,
+      "network": false,
+      "guest_disks": 0,
+      "firefox_exe": false,
+      "launcher_main": false,
+      "xul_mapped": false,
+      "xul_executed": false,
+      "firefox_window": false,
+      "local_page": false,
+      "blocked_op": null,
+      "negative_controls": 10,
+      "stop": "no entropy",
+      "transitions": null,
+      "serial_sha256": "c5d581ebe0c2af45bf37a3a9a7deed8396b7ca9345eb34175421d1dd975e341b",
+      "cpu_trace_sha256": "4ce35f42162760ed9a6fada018fdaf0fc9333e10814d89ae7a6cc3ad4e5e21a7"
+    },
+    {
+      "firmware": "bios",
+      "rdrand": true,
+      "qemu": {
+        "major": 10,
+        "micro": 13,
+        "minor": 0
+      },
+      "iso_sha256": "e85e521b6c1efdc81ed262388cdb8b8d0a5626ccd58af9ede64277f9a3ae09e6",
+      "kernel_sha256": "0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e",
+      "verified": true,
+      "keyboard_shutdown": true,
+      "network": false,
+      "guest_disks": 0,
+      "firefox_exe": true,
+      "launcher_main": true,
+      "xul_mapped": false,
+      "xul_executed": false,
+      "firefox_window": false,
+      "local_page": false,
+      "blocked_op": "0x242",
+      "negative_controls": 88,
+      "stop": "mozglue.dll: shell32.dll!SHGetKnownFolderPath",
+      "transitions": 608,
+      "serial_sha256": "eaed998cc518b8f23ced8168a4bae597cb0ac0678fe7835e9af712ca97dbb86c",
+      "cpu_trace_sha256": "d8c12304649d190cddbd5a0f8d1516190b5c41bd526a98636ecba02b91b2be73"
+    },
+    {
+      "firmware": "uefi",
+      "rdrand": false,
+      "qemu": {
+        "major": 10,
+        "micro": 13,
+        "minor": 0
+      },
+      "iso_sha256": "e85e521b6c1efdc81ed262388cdb8b8d0a5626ccd58af9ede64277f9a3ae09e6",
+      "kernel_sha256": "0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e",
+      "verified": true,
+      "keyboard_shutdown": true,
+      "network": false,
+      "guest_disks": 0,
+      "firefox_exe": false,
+      "launcher_main": false,
+      "xul_mapped": false,
+      "xul_executed": false,
+      "firefox_window": false,
+      "local_page": false,
+      "blocked_op": null,
+      "negative_controls": 10,
+      "stop": "no entropy",
+      "transitions": null,
+      "serial_sha256": "09a8ebb028f18ea1d88fe313136e3c8a6f78b8930993937ae1cdfbac10ef5fb6",
+      "cpu_trace_sha256": "5b1a9afa80b9ff90b34a63601f2ec08cc1b0e87c0ed836ca8b4e30384fad0882"
+    },
+    {
+      "firmware": "uefi",
+      "rdrand": true,
+      "qemu": {
+        "major": 10,
+        "micro": 13,
+        "minor": 0
+      },
+      "iso_sha256": "e85e521b6c1efdc81ed262388cdb8b8d0a5626ccd58af9ede64277f9a3ae09e6",
+      "kernel_sha256": "0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e",
+      "verified": true,
+      "keyboard_shutdown": true,
+      "network": false,
+      "guest_disks": 0,
+      "firefox_exe": true,
+      "launcher_main": true,
+      "xul_mapped": false,
+      "xul_executed": false,
+      "firefox_window": false,
+      "local_page": false,
+      "blocked_op": "0x242",
+      "negative_controls": 88,
+      "stop": "mozglue.dll: shell32.dll!SHGetKnownFolderPath",
+      "transitions": 608,
+      "serial_sha256": "97f83f1034bdd37e0cf858bec6163b4f2258fa862c5dbf8d45cbcf07843b58f8",
+      "cpu_trace_sha256": "7579a0fe8ab704221f24156cf84615be593ecb9340d51257b273629ce36e4864"
+    }
+  ],
+  "launcher_rebuild": [
+    {
+      "firmware": "bios",
+      "rdrand": false,
+      "qemu": {
+        "major": 10,
+        "micro": 13,
+        "minor": 0
+      },
+      "iso_sha256": "a38841b88ce0e83e0bcb17ee956b0d062fbdae87ef09d8032b3b88fb399de940",
+      "kernel_sha256": "0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e",
+      "verified": true,
+      "keyboard_shutdown": true,
+      "network": false,
+      "guest_disks": 0,
+      "firefox_exe": false,
+      "launcher_main": false,
+      "xul_mapped": false,
+      "xul_executed": false,
+      "firefox_window": false,
+      "local_page": false,
+      "blocked_op": null,
+      "blocked_service": null,
+      "child_last_error": null,
+      "child_process_created": null,
+      "negative_controls": 10,
+      "observed_cold_resolutions": null,
+      "service_entries": null,
+      "stop": "no entropy",
+      "transitions": null,
+      "verified_rx_bytes": null,
+      "serial_sha256": "5bac71b7fdb28af481d3d2d707b8a9a0fad13029735679198ece6cbee14c6d10",
+      "cpu_trace_sha256": "4ce35f42162760ed9a6fada018fdaf0fc9333e10814d89ae7a6cc3ad4e5e21a7"
+    },
+    {
+      "firmware": "bios",
+      "rdrand": true,
+      "qemu": {
+        "major": 10,
+        "micro": 13,
+        "minor": 0
+      },
+      "iso_sha256": "a38841b88ce0e83e0bcb17ee956b0d062fbdae87ef09d8032b3b88fb399de940",
+      "kernel_sha256": "0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e",
+      "verified": true,
+      "keyboard_shutdown": true,
+      "network": false,
+      "guest_disks": 0,
+      "firefox_exe": true,
+      "launcher_main": true,
+      "xul_mapped": false,
+      "xul_executed": false,
+      "firefox_window": false,
+      "local_page": false,
+      "blocked_op": "0x242",
+      "blocked_service": "GetProcAddress",
+      "child_last_error": 367,
+      "child_process_created": false,
+      "negative_controls": 88,
+      "observed_cold_resolutions": 18,
+      "service_entries": 600,
+      "stop": "mozglue.dll: shell32.dll!SHGetKnownFolderPath",
+      "transitions": 608,
+      "verified_rx_bytes": 52056,
+      "serial_sha256": "01db35352d3d17d28e19ea593abbfe712a1bc25e1dd29c268988f0a23cec32f6",
+      "cpu_trace_sha256": "2233ae167ad5f2c96d126397dd759c9b18e3713e68a46be4a239186f332b41c3"
+    },
+    {
+      "firmware": "uefi",
+      "rdrand": false,
+      "qemu": {
+        "major": 10,
+        "micro": 13,
+        "minor": 0
+      },
+      "iso_sha256": "a38841b88ce0e83e0bcb17ee956b0d062fbdae87ef09d8032b3b88fb399de940",
+      "kernel_sha256": "0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e",
+      "verified": true,
+      "keyboard_shutdown": true,
+      "network": false,
+      "guest_disks": 0,
+      "firefox_exe": false,
+      "launcher_main": false,
+      "xul_mapped": false,
+      "xul_executed": false,
+      "firefox_window": false,
+      "local_page": false,
+      "blocked_op": null,
+      "blocked_service": null,
+      "child_last_error": null,
+      "child_process_created": null,
+      "negative_controls": 10,
+      "observed_cold_resolutions": null,
+      "service_entries": null,
+      "stop": "no entropy",
+      "transitions": null,
+      "verified_rx_bytes": null,
+      "serial_sha256": "895ac531b2d1ea6e125df97d1d163c84c60dce80c453c5bc573846d4e9b1b6a0",
+      "cpu_trace_sha256": "5b1a9afa80b9ff90b34a63601f2ec08cc1b0e87c0ed836ca8b4e30384fad0882"
+    },
+    {
+      "firmware": "uefi",
+      "rdrand": true,
+      "qemu": {
+        "major": 10,
+        "micro": 13,
+        "minor": 0
+      },
+      "iso_sha256": "a38841b88ce0e83e0bcb17ee956b0d062fbdae87ef09d8032b3b88fb399de940",
+      "kernel_sha256": "0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e",
+      "verified": false,
+      "network": false,
+      "guest_disks": 0,
+      "firefox_exe": null,
+      "launcher_main": null,
+      "xul_mapped": null,
+      "xul_executed": null,
+      "firefox_window": null,
+      "local_page": null,
+      "error": "unexpected EXE transcript"
+    }
+  ],
+  "launcher_rebuild_separate_retry": [
+    {
+      "firmware": "uefi",
+      "rdrand": true,
+      "qemu": {
+        "major": 10,
+        "micro": 13,
+        "minor": 0
+      },
+      "iso_sha256": "a38841b88ce0e83e0bcb17ee956b0d062fbdae87ef09d8032b3b88fb399de940",
+      "kernel_sha256": "0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e",
+      "verified": true,
+      "keyboard_shutdown": true,
+      "network": false,
+      "guest_disks": 0,
+      "firefox_exe": true,
+      "launcher_main": true,
+      "xul_mapped": false,
+      "xul_executed": false,
+      "firefox_window": false,
+      "local_page": false,
+      "blocked_op": "0x242",
+      "blocked_service": "GetProcAddress",
+      "child_last_error": 367,
+      "child_process_created": false,
+      "negative_controls": 88,
+      "observed_cold_resolutions": 18,
+      "service_entries": 600,
+      "stop": "mozglue.dll: shell32.dll!SHGetKnownFolderPath",
+      "transitions": 608,
+      "verified_rx_bytes": 52056,
+      "serial_sha256": "f4005abb8304cc5250ad968dbeb7cde2417be02b3a7b5d210cb6e1f1ae622c7a",
+      "cpu_trace_sha256": "b5de26f3c42ec90f358bcb8d4e4db934b518799bf5cc4d6e97ffe9671e09d537"
+    }
+  ],
+  "separate_user32_lab": [
+    {
+      "expected_failure": 308,
+      "firmware": "BIOS",
+      "iso": "d6211cce8e5554dd372a956538e33870668efed3d259b76345cab656b3129f93",
+      "fixture_c_sha256": "9f49905323dac85fb0ea4dfc008793c1c6df66ebc25e6ff3b9d94986952b7413",
+      "kernel_sha256": "085925420da4d58d1c45085fcd4e33030d7b6a5e140d1c5cf9bb3de5869b5b75",
+      "network": false,
+      "screenshot": false,
+      "terminal_shutdown": false,
+      "user32_sha256": "bffb479633a195bc2ce1510440b6699f2b7ddb26921c9834658756a819e81218",
+      "pe_sha256": {
+        "Lifecycle-EXIT_IN_CREATE.exe": "f6ce32a9c1d31d04b65a766e14ab83df86012c01206b0109490322f1b4d7ee82",
+        "Lifecycle-WAIT_IN_CREATE.exe": "64baeb418c9b145d9616d63dd06da77a0732318416efccd3d8d2de2ec53b67e2",
+        "Lifecycle-normal.exe": "d2e47fe77df570c3a36f18a78b400780d0139c2668ba09180be76eb14b49872c"
+      },
+      "exits_rc_cpl_code": [
+        [
+          0,
+          3,
+          308
+        ],
+        [
+          3,
+          3,
+          0
+        ],
+        [
+          0,
+          3,
+          67
+        ],
+        [
+          0,
+          3,
+          308
+        ]
+      ]
+    },
+    {
+      "firmware": "BIOS",
+      "pm_qs_ok": 2,
+      "iso": "b0d7f794c69ce72edbed30a5e2e4b7c7c5a14d3de2c3c672848490821eba23ac",
+      "fixture_c_sha256": "9f49905323dac85fb0ea4dfc008793c1c6df66ebc25e6ff3b9d94986952b7413",
+      "kernel_sha256": "96719632f24dba0ec0d33f4a6bba7093e65a95f9a97f640aed83247f2222d705",
+      "network": false,
+      "screenshot": false,
+      "terminal_shutdown": true,
+      "user32_sha256": "274fa5ad4b17592e5fdcb2733ee5a36ca9e185f76b45133405c96c68ef4c1d5f",
+      "pe_sha256": {
+        "Lifecycle-EXIT_IN_CREATE.exe": "f6ce32a9c1d31d04b65a766e14ab83df86012c01206b0109490322f1b4d7ee82",
+        "Lifecycle-WAIT_IN_CREATE.exe": "64baeb418c9b145d9616d63dd06da77a0732318416efccd3d8d2de2ec53b67e2",
+        "Lifecycle-normal.exe": "d2e47fe77df570c3a36f18a78b400780d0139c2668ba09180be76eb14b49872c"
+      },
+      "exits_rc_cpl_code": [
+        [
+          0,
+          3,
+          42
+        ],
+        [
+          3,
+          3,
+          0
+        ],
+        [
+          0,
+          3,
+          67
+        ],
+        [
+          0,
+          3,
+          42
+        ]
+      ]
+    },
+    {
+      "firmware": "UEFI",
+      "pm_qs_ok": 2,
+      "iso": "b0d7f794c69ce72edbed30a5e2e4b7c7c5a14d3de2c3c672848490821eba23ac",
+      "fixture_c_sha256": "9f49905323dac85fb0ea4dfc008793c1c6df66ebc25e6ff3b9d94986952b7413",
+      "kernel_sha256": "96719632f24dba0ec0d33f4a6bba7093e65a95f9a97f640aed83247f2222d705",
+      "network": false,
+      "screenshot": false,
+      "terminal_shutdown": true,
+      "user32_sha256": "274fa5ad4b17592e5fdcb2733ee5a36ca9e185f76b45133405c96c68ef4c1d5f",
+      "pe_sha256": {
+        "Lifecycle-EXIT_IN_CREATE.exe": "f6ce32a9c1d31d04b65a766e14ab83df86012c01206b0109490322f1b4d7ee82",
+        "Lifecycle-WAIT_IN_CREATE.exe": "64baeb418c9b145d9616d63dd06da77a0732318416efccd3d8d2de2ec53b67e2",
+        "Lifecycle-normal.exe": "d2e47fe77df570c3a36f18a78b400780d0139c2668ba09180be76eb14b49872c"
+      },
+      "exits_rc_cpl_code": [
+        [
+          0,
+          3,
+          42
+        ],
+        [
+          3,
+          3,
+          0
+        ],
+        [
+          0,
+          3,
+          67
+        ],
+        [
+          0,
+          3,
+          42
+        ]
+      ]
+    }
+  ],
+  "separate_gdi_lab": [
+    {
+      "app_sha256": "8051938920173882832c91435306a602852ea585f9e78774a48d088c6f6a8f56",
+      "calls": 35,
+      "cpl": 3,
+      "exit_code": 0,
+      "firmware": "bios",
+      "iso_sha256": "381c57a94412f07ab5799421625e3b1cf6757f9e94b1ff19828600ecb3bc6f39",
+      "kernel_sha256": "f5e45a923182da6415dce0e586f1c8304a85c0ae47b1baaa8ea4be4e2069beda",
+      "matches_expected": true,
+      "rastercaps": "0x2809",
+      "serial_sha256": "99d2233d68f2cbf129a364a440547daa0c56070c0dfb0323312e7b1acb137c0a",
+      "variant": "after"
+    },
+    {
+      "app_sha256": "8051938920173882832c91435306a602852ea585f9e78774a48d088c6f6a8f56",
+      "calls": 35,
+      "cpl": 3,
+      "exit_code": 0,
+      "firmware": "uefi",
+      "iso_sha256": "381c57a94412f07ab5799421625e3b1cf6757f9e94b1ff19828600ecb3bc6f39",
+      "kernel_sha256": "f5e45a923182da6415dce0e586f1c8304a85c0ae47b1baaa8ea4be4e2069beda",
+      "matches_expected": true,
+      "rastercaps": "0x2809",
+      "serial_sha256": "8f63e5f1752e9875ae195baa9543d86a38131ba18dd3ad8fc588bc943520b624",
+      "variant": "after"
+    },
+    {
+      "app_sha256": "8051938920173882832c91435306a602852ea585f9e78774a48d088c6f6a8f56",
+      "calls": 35,
+      "cpl": 3,
+      "exit_code": 38,
+      "firmware": "bios",
+      "iso_sha256": "fe00c57fb6c1fdd5503fd4eaab0cd5c5531327b22268d8d019cb43bf1ff73477",
+      "kernel_sha256": "842232f31476c1d6234df9f80ee1c013ded07df26d74b27318f4bd9d706d1520",
+      "matches_expected": true,
+      "rastercaps": "0",
+      "serial_sha256": "f25a113b5c0197e9ed9ff1c786864a94bb642633ac56fce051a36ec11cf5a3b5",
+      "variant": "before"
+    },
+    {
+      "app_sha256": "8051938920173882832c91435306a602852ea585f9e78774a48d088c6f6a8f56",
+      "calls": 35,
+      "cpl": 3,
+      "exit_code": 38,
+      "firmware": "uefi",
+      "iso_sha256": "fe00c57fb6c1fdd5503fd4eaab0cd5c5531327b22268d8d019cb43bf1ff73477",
+      "kernel_sha256": "842232f31476c1d6234df9f80ee1c013ded07df26d74b27318f4bd9d706d1520",
+      "matches_expected": true,
+      "rastercaps": "0",
+      "serial_sha256": "5cddb14f9386a5cbe16b2b441c2ccd8eaa0016c1911d845c16522885c13fb485",
+      "variant": "before"
+    }
+  ]
+}

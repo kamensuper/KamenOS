@@ -1,0 +1,70 @@
+--- a/kernel/win_user32.c
++++ b/kernel/win_user32.c
+@@ -663,4 +663,4 @@
+-typedef struct { u64 hwnd; u32 lo, hi; } filter;
++typedef struct { u64 hwnd; u32 lo, hi, groups; } filter;
+ static bool matches(filter f, u64 hwnd, u32 msg) {
+     if (msg == WM_QUIT) return true;
+     if (f.hwnd == UINT64_MAX ? hwnd != 0 : (f.hwnd && f.hwnd != hwnd)) return false;
+@@ -753,14 +753,15 @@
+      * are coalesced per HWND. Paint remains dirty until BeginPaint/validation. */
+     for (u32 i = 0; i < KWG_WINDOWS; i++) {
+         window *w = &u.windows[i];
+-        if (w->close_pending && matches(f, w->hwnd, WM_CLOSE)) {
++        if ((f.groups & QS_POSTED) && w->close_pending && matches(f, w->hwnd, WM_CLOSE)) {
+             *m = make_msg(w->hwnd, WM_CLOSE, 0, 0);
+             if (remove) w->close_pending = false;
+             return true;
+         }
+     }
+     for (u32 i = 0; i < u.count; i++) {
+-        if (!matches(f, u.queue[i].body.hwnd, u.queue[i].body.msg)) continue;
++        if (!(f.groups & u.queue[i].category) ||
++            !matches(f, u.queue[i].body.hwnd, u.queue[i].body.msg)) continue;
+         *m = u.queue[i].body;
+         if (remove) remove_at(i);
+         return true;
+@@ -772,7 +773,7 @@
+     }
+     for (u32 i = 0; i < KWG_WINDOWS; i++) {
+         window *w = &u.windows[i];
+-        if (can_paint(w) && matches(f, w->hwnd, WM_PAINT)) {
++        if ((f.groups & QS_PAINT) && can_paint(w) && matches(f, w->hwnd, WM_PAINT)) {
+             *m = make_msg(w->hwnd, WM_PAINT, 0, 0);
+             return true;
+         }
+@@ -780,7 +781,7 @@
+     u64 now = time_ms();
+     for (u32 i = 0; i < TIMER_CAP; i++) {
+         timer *t = &u.timers[i];
+-        if (t->interval && now >= t->due && matches(f, t->hwnd, WM_TIMER)) {
++        if ((f.groups & QS_TIMER) && t->interval && now >= t->due && matches(f, t->hwnd, WM_TIMER)) {
+             *m = make_msg(t->hwnd, WM_TIMER, t->id, t->proc);
+             if (remove) { t->due = now + t->interval; t->seen = false; }
+             return true;
+@@ -789,7 +790,11 @@
+     return false;
+ }
+ static bool get_message(kwu_result *out, const u64 *a, bool peek) {
+-    filter f = {a[1], (u32)a[2], (u32)a[3]};
++    /* PeekMessageW's high word selects queue sources, not message IDs.
++     * A posted WM_KEYDOWN is still a post. Zero means no category filter;
++     * GetMessageW has no fifth argument. Leave WM_QUIT unconditional. */
++    u32 groups = peek ? (u32)a[4] >> 16 : 0;
++    filter f = {a[1], (u32)a[2], (u32)a[3], groups ? groups : QS_VALID};
+     out->value = peek ? 0 : UINT32_MAX;
+     if ((f.lo | f.hi) > UINT16_MAX || f.lo > f.hi)
+         return err(out, ERROR_INVALID_PARAMETER);
+@@ -798,9 +803,9 @@
+     if (!writable(a[0], sizeof(message))) return err(out, ERROR_NOACCESS);
+     kwg_poll();
+     message m;
+-    /* A filtered check marks QS_POSTMESSAGE observed without clearing
+-     * QS_ALLPOSTMESSAGE. A fresh event may still match the filter later. */
+-    (void)queue_status(QS_VALID, inspected(f));
++    /* A peek always observes QS_POSTMESSAGE; inspected() includes
++     * QS_ALLPOSTMESSAGE only for an unfiltered ID range. */
++    (void)queue_status(QS_VALID, inspected(f) & (f.groups | QS_POSTED));
+     if (!next_message(f, !peek || (a[4] & 1), &m)) {
+         out->wait = !peek;
+         return ret(out, 0);

@@ -1,0 +1,133 @@
+# M19 sidecar · signed launcher, not a browser demo
+
+**Verified in fresh offline QEMU boots:** unmodified Firefox 157.0 win64
+en-US reached launcher main on BIOS and UEFI. No signed xul.dll execution,
+Firefox-owned window, local page or screenshot. The User32 and GDI guest
+checks below are independent lab programs, not evidence of Firefox running.
+
+This is a source-only overlay on `kamensuper/KamenOS` at
+`a27f3a930d1dd6ef671d34c9a9d37f27dd81d4bb` (firefox-m18). Use a clean
+sidecar checkout or extract the ZIP at the root of a fresh worktree based
+on that commit. Every added path is under `compat/m19-sidecar/`. No edits to
+existing files, PE admission, the loader, signed inputs or main branches.
+The supplied **M19-Launcher-Route** ZIP is a separate, read-only input:
+718 source files match M18, 27 changed and 13 are new. No unpublished
+successor branch is assumed.
+
+## What stopped
+
+| Input | BIOS | UEFI | xul.dll / Firefox window / page |
+|---|---|---|---|
+| M18 archived EXE, entropy on | 237 transitions | 237 transitions | No / no / no |
+| Supplied M19, fresh EXE run, entropy on | 608 | 608 | No / no / no |
+| Supplied M19, fresh entropy controls | No PE admitted | No PE admitted | No / no / no |
+
+The current **first hard stop** is `GetProcAddress` (0x242), transition
+608 / service 600. Firefox's earlier delayed `SHGetKnownFolderPath` returned
+S_OK. A separate **dynamic** request from mozglue.dll for the same shell32
+symbol did not return. The child request failed by policy (367) and the
+launcher continued. M18's IsWow64Process stop is historical. Keep the
+child denial and signed-call checks; the main team owns late binding,
+PE admission and the final merge.
+
+The first live four-case run rejected 196 negative controls (88 on and
+10 off per firmware). A separate clean rebuild verified three cases, but
+UEFI-on was rejected as `unexpected EXE transcript`; the sole retry
+against that same ISO and checker passed. **The rejection is unresolved.**
+Do not count the rebuild as a clean four-case pass. The original, failed
+and retry receipts are kept separately in [integration/results.json](integration/results.json).
+These are sanitized observations, not replayable CPU traces. Both builds
+matched the supplied kernel SHA-256:
+`0ac4721aa1953f749ba54411caa8b159bb82d7e04b0c3ed95b99515bd323da5e`.
+
+## Reproduce the signed route
+
+Linux x86-64, GNU make, GCC 14.2, binutils 2.44, Python 3, Pillow 13.0,
+DejaVu Sans/Mono/Serif (regular and bold), GnuPG, 7z or 7zz, xorriso,
+QEMU 10.0.13 TCG and matching 4 MiB OVMF code/variable templates.
+Export `OVMF_CODE` and `OVMF_VARS` when outside /usr/share/OVMF.
+Use absolute paths. Set `M19_PACKAGE` to the extracted main-team archive
+(containing stage.py and manifest.json), `RELEASE` to the local directory
+with KEY, SHA512SUMS, SHA512SUMS.asc and installer.exe, and `WORK` to a
+**new**, private path outside all inputs. For static audits also supply
+the matching 73-file `$RELEASE/core`. No downloads are performed.
+
+```sh
+d=compat/m19-sidecar
+python3 -B "$d/integration/route.py" --route "$M19_PACKAGE" --audit-only
+python3 -B "$d/integration/route.py" --route "$M19_PACKAGE" \
+  --release "$RELEASE" --work "$WORK" --jobs 3
+```
+
+Source audit 0 means only that all inputs match. The full command expects
+**exit 3** for the exact isolated launcher stop, not a browser pass;
+exit 2 is blocked or failed. The checker uses the original pinned OpenPGP
+release checksums, installer, five images, guest command, signed CPU
+and mutation checks. It does not claim a new Authenticode validation.
+The wrapper requires the reference kernel digest; compiler/font differences
+can prevent exact reproduction. Use [acceptance/README.md](acceptance/README.md)
+for individual cases and the future Gecko profile. That profile has host
+controls only and has **not** passed a positive Gecko guest test.
+Do not publish WORK: inputs and VM media stay private.
+
+## Independent host checks
+
+From the same source root, after staging the signed run:
+
+```sh
+d=compat/m19-sidecar
+export M19_BUNDLE="$M19_PACKAGE"
+python3 -B "$d/acceptance/archive.py"
+python3 -B "$d/acceptance/archive.py" --route "$M19_PACKAGE"
+python3 -B "$d/startup/probe.py" archive
+python3 -B "$d/startup/probe.py" archive --m19 "$M19_PACKAGE"
+for lane in startup acceptance integration; do
+  python3 -B -m unittest discover -s "$d/$lane" -p 'test_*.py' || exit 1
+done
+python3 -B "$d/startup/signed_path.py" --release "$RELEASE" --inputs "$WORK/inputs"
+python3 -B "$d/imports/inventory.py" --self-test
+python3 -B "$d/imports/inventory.py" --core "$RELEASE/core" --release "$RELEASE" \
+  --source "$M19_PACKAGE/source" > "$WORK/m19-ranked.json"
+python3 -B "$d/render/audit.py" "$WORK/inputs" "$RELEASE/core/xul.dll"
+python3 -B "$d/window/check.py"
+```
+
+The provider census also needs OpenSSL development headers. All 7 startup,
+13 acceptance and 5 integration unit tests passed. Host inputs do not
+count as guest execution. To reproduce the isolated loader-flag result:
+
+```sh
+probe="$PWD/compat/m19-sidecar/startup/load_flags.c"
+(
+  cd "$M19_PACKAGE/source" || exit 1
+  cc -std=c11 -O1 -Wall -Wextra -Werror -Wpedantic -I. -Ikernel -DKWIN_VM_HOST_TEST \
+    -fno-pie -no-pie -fsanitize=undefined -fno-sanitize-recover=all "$probe" \
+    kernel/kwin_vm.c kernel/kwin_pe.c compat/dll/kwin_link.c compat/dll/kwin_dll.c \
+    compat/dll/kwin_dll_vm.c -o "$WORK/load_flags" && "$WORK/load_flags"
+)
+```
+
+## Handoff by owner
+
+- **Startup:** pinned dependentlibs.list is mozglue → nss3 → gkcodecs →
+  lgpllibs → xul. A static EXE call uses LoadLibraryExW flags 8. With an
+  empty dependency set, the current host provider returns error 87 for
+  those flags versus 126 for flags 0/0x200. This is not a later guest stop.
+  The supplied launcher caps image size at 2 MiB (launcher.c:157), and
+  kernel/kwin_vm.h:11 plus kwin_vm.c:195 cap aggregate data pages at 8,192;
+  XUL's mapped image spans 43,507 pages. Main-team review is required.
+- **[Imports](imports/README.md):** 1,798 normal and 535 delayed XUL imports.
+  On supplied M19, 445 normal requests lack an exact provider, 25 more
+  have only late helpers, 388 delayed names have no match, and three
+  policy refusals are separate. A match is not a usable implementation.
+- **[Window](window/README.md):** stock M19 BIOS consumes a posted wake
+  on an input-only peek (fixture assertion 308 twice). The proposed
+  PM_QS fix passes BIOS and UEFI with the same PE, plus 510 host checks
+  and 65,613 existing checks per optimized/sanitized run.
+- **[Rendering](render/README.md):** one isolated RASTERCAPS proposal.
+  BIOS and UEFI reproduce 0 / exit 38, then 0x2809 / exit 0 with identical
+  probe PE; 48 altered lab records rejected. Existing GDI 1,814 and bridge
+  534 checks each pass normal/sanitized. No Firefox drawing is implied.
+- **Acceptance and integration:** validation and packaging only. Proposed
+  changes to kernel/win_user32.c and kernel/win_gdi.c are detached textual
+  diffs; tests use temporary copies. Neither is in the signed route.

@@ -1,0 +1,13 @@
+--- a/kernel/win_gdi.c
++++ b/kernel/win_gdi.c
+@@ -368,6 +368,10 @@
+     case 12: return 32;
+     case 14: return 1;
+     case 24: return UINT32_MAX;
++    case 38: { /* RASTERCAPS: bounded SRCCOPY paths; no SetDIBits or palette. */
++        enum { RC_BITBLT=1, RC_BITMAP64=8, RC_STRETCHBLT=0x0800, RC_STRETCHDIB=0x2000 };
++        return RC_BITBLT | RC_BITMAP64 | RC_STRETCHBLT | RC_STRETCHDIB;
++    }
+     case 88: case 90: return 96;
+     default: return 0;
+     }
