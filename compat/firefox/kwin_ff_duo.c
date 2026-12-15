@@ -5,6 +5,9 @@
 #include "kwin_enter.h"
 #include "kwin_ff_duo.h"
 #include "kwin_ff_namespace.h"
+#ifdef KWIN_FF_CHILD_SCHEDULER
+#include "kwin_ff_childproof.h"
+#endif
 #include "kwin_ff_live.h"
 #include "kwin_ff_runtime.h"
 #include "kwin_crt_exports.h"
@@ -23,6 +26,9 @@ extern const u8 kwin_ff_duo_driver[4096],kwin_ff_duo_return0[],kwin_ff_duo_exit0
                 kwin_ff_duo_return1[],kwin_ff_duo_exit1[];
 struct duo {
     struct kwin_ff_namespace n;
+#ifdef KWIN_FF_CHILD_SCHEDULER
+    struct kwin_ff_childproof child;
+#endif
 #ifdef KWIN_FF_DUO_WORKER
     struct kwin_ff_worker worker;
 #endif
@@ -170,6 +176,9 @@ static bool map_duo(struct duo *s) {
     };
     if (!kwin_process_map(&s->p,vm,&request) ||
         !kwin_ff_personality_peb(&s->p,true)) return false;
+#ifdef KWIN_FF_CHILD_SCHEDULER
+    if (!kwin_ff_childproof_prepare(&s->child,&s->p,&s->n,&request)) return false;
+#endif
     s->profile=kwin_profile_open(&s->p,&request);
     s->memory=kwin_memory_open(&s->p,8192);
 #ifdef KWIN_FF_DUO_WORKER
@@ -317,6 +326,10 @@ bool kwin_ff_duo_run(const struct kwin_guard_input input[2],
     why="thread";
     if (s->attached!=2 || !kwin_ff_worker_run(&s->worker,service,s)) goto done;
 #endif
+#ifdef KWIN_FF_CHILD_SCHEDULER
+    why="child";
+    if (s->attached!=2 || !kwin_ff_childproof_run(&s->child)) goto done;
+#endif
     why="detach-second";
     if (!invoke(s,1,false)) goto done;
     why="detach-first";
@@ -327,6 +340,9 @@ done:
     klog("KWIN-DUO: phase=%s attached=%u complete=%u browser=0",why,s->attached,(u32)ok);
 #ifdef KWIN_FF_DUO_WORKER
     kwin_ff_worker_close(&s->worker);
+#endif
+#ifdef KWIN_FF_CHILD_SCHEDULER
+    kwin_ff_childproof_release(&s->child);
 #endif
     if (s->profile) kwin_profile_close(s->profile);
     if (s->memory) kwin_memory_close(s->memory);

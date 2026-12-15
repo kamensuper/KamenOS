@@ -184,3 +184,4 @@ kwin-finder-iso:
 	sh compat/package-probe.sh build/kamenos-win64-finder.iso compat/kwin-finder.conf
 
 include compat/firefox/launch.mk
+include compat/firefox/desktop.mk

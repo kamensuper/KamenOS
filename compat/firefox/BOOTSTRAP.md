@@ -221,8 +221,15 @@ stale handles and cross-VM failures. It does not execute PE instructions.
 
 ## Process mitigation and allocator hardening
 
-The three signed firefox.exe imports here are HeapSetInformation and
-Get/SetProcessMitigationPolicy. DEP and prohibition of dynamic code reflect
+The four signed firefox.exe imports here are HeapSetInformation,
+Get/SetProcessMitigationPolicy and SetThreadInformation. Only
+[ThreadDynamicCodePolicy](https://learn.microsoft.com/windows/win32/api/processthreadsapi/ne-processthreadsapi-thread_information_class)
+is represented by the last service, scoped to the current thread. The
+[process policy](https://learn.microsoft.com/windows/win32/api/winnt/ns-winnt-process_mitigation_dynamic_code_policy)
+prohibits dynamic code without a thread exception. The enforced default
+is accepted, opting out returns access denied, and memory-priority and
+power-management requests are unsupported. No permission is added to
+real thread handles. DEP and prohibition of dynamic code reflect
 an actual audit of the sealed owner, active address space, NX enablement
 and mapping leaf permissions. The arena and section interfaces permit
 no new executable code, and new image mappings are forbidden after seal.

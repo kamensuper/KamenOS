@@ -181,7 +181,8 @@ static bool wait_probe(struct kwin_ff_pool *s,struct kwin_ff_pool_object *o,u64 
     if (!waitable(s,o->handle,&v)) return false;
     const bool due=v->type==KFFH_TIMER && v->armed && now>=v->due_us;
     const bool signal=v->type==KFFH_SEMAPHORE ? v->count!=0 :
-        (v->type==KFFH_PROCESS || v->type==KFFH_JOB ? false : v->signaled || due);
+        (v->type==KFFH_JOB ? false : v->type==KFFH_PROCESS ? v->manual && v->signaled :
+         v->signaled || due);
     *ready=signal || o->due_us<=now;
     *result=signal?0:TIMEOUT;
     if (!take || !signal) return true;

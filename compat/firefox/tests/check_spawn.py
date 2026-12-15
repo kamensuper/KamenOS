@@ -13,6 +13,7 @@ START, BACK, CALLBACK, FREE = 0x4e230000, 0x4e230010, 0x6000c200, 0x600025a8
 DESTRUCTORS = (0x182005850, 0x1830035e0)
 FIRST, LAST = 0x6effffa8, 0x6fffffa8
 MARKER = 0x40027124
+CONTEXT, RETURN = 0x60002168, 0x6000216f
 
 
 def samples(text):
@@ -33,12 +34,13 @@ def samples(text):
 
 def verify(cpu, serial, entropy):
     history, owner, values, steps, driver = [], set(), [], [], []
+    queried = 0
     for row in samples(cpu):
         ip, gs, sp = row['RIP'], row['GS'], row['RSP']
         check(not (0x140000000 <= ip < 0x14010a000 or 0x180000000 <= ip < 0x1800b9000 or
                    0x181000000 <= ip < 0x18109d000), 'unexpected other PE execution')
         library = 0x182000000 <= ip < 0x18202c000 or 0x183000000 <= ip < 0x18300c000
-        if not library and ip not in (0x6000c100, BEGIN, RESUME, END, START, BACK, CALLBACK, FREE):
+        if not library and ip not in (0x6000c100, BEGIN, CONTEXT, RETURN, RESUME, END, START, BACK, CALLBACK, FREE):
             continue
         check(entropy and row['CPL'] == 3 and gs in (PROCESS, WORKER), 'CPL/TEB/entropy')
         owner.add(row['CR3'])
@@ -52,16 +54,24 @@ def verify(cpu, serial, entropy):
             history.append((module, reason))
             if secondary:
                 steps.append((module, reason))
-        if ip in (0x6000c100, BEGIN, RESUME):
-            check(gs == PROCESS and sp == (LAST+48 if ip == 0x6000c100 else LAST-48), 'driver frame')
+        if ip in (0x6000c100, BEGIN, CONTEXT, RETURN, RESUME):
+            esp = LAST+48 if ip == 0x6000c100 else LAST-48
+            if ip in (CONTEXT, RETURN):
+                esp -= 1280
+                check(row['RDX'] == esp+40 and row['RCX'], 'context storage/handle')
+                if ip == CONTEXT:
+                    queried = row['RCX']
+                else:
+                    check(row['RCX'] == queried and row['RAX'] == 1, 'context reply')
+            check(gs == PROCESS and sp == esp, 'driver frame')
             if ip == BEGIN:
                 check(not row['RCX'] and not row['RDX'] and row['R8'] == CALLBACK, 'CRT arguments')
             if ip == RESUME:
-                check(row['RCX'] and row['RCX'] != 0xffffffffffffffff, 'invalid thread handle')
+                check(queried and row['RCX'] == queried and row['RCX'] != 0xffffffffffffffff, 'invalid thread handle')
             driver.append(ip)
         elif ip == START:
             check(gs == WORKER and sp == FIRST+48 and not row['RCX'] and not row['RAX'], 'initial gate')
-            check(driver == [0x6000c100, BEGIN, RESUME], 'worker ran before resume')
+            check(driver == [0x6000c100, BEGIN, CONTEXT, RETURN, RESUME], 'worker ran before resume')
             steps.append('start')
         elif ip == BACK:
             check(gs == WORKER and sp == FIRST+8, 'return frame')
@@ -86,18 +96,18 @@ def verify(cpu, serial, entropy):
               'reason=cfg-cookie complete=0' in serial, 'missing fail-closed cookie gate')
         return dict(entry_count=0, worker=False, closed=True, browser=False)
     check(history == ORDER and len(owner) == 1 and 0 not in owner, 'entry order/owner mismatch')
-    check(driver == [0x6000c100, BEGIN, RESUME], 'missing or repeated primary')
+    check(driver == [0x6000c100, BEGIN, CONTEXT, RETURN, RESUME], 'missing or repeated primary')
     check(steps == ['start', (3,2), ('return',1), (4,2), ('return',1), 'callback', 'end',
                     ('FLS',0), 'free', ('return',0), ('FLS',1), 'free', ('return',0),
                     (4,3), ('return',1), (3,3), ('return',1)], 'worker transitions')
-    final = re.findall(r'KWIN-SPAWN: status=0 cs=23 vector=80 rip=6000c19d result=40027124 '
+    final = re.findall(r'KWIN-SPAWN: status=0 cs=23 vector=80 rip=6000c1a2 result=40027124 '
                        r'calls=(\d+) events=4 switches=(\d+) waits=(\d+) wakes=(\d+) handles=0 success=1', serial)
     check(len(final) == 1 and 'KWIN-SPAWN: refused' not in serial and
           'reason=returned complete=1' in serial, 'worker result')
     calls, switches, waits, wakes = map(int, final[0])
-    check(calls == 35 and switches >= 2 and switches % 2 == 0 and waits == wakes <= 1,
+    check(calls == 36 and switches >= 2 and switches % 2 == 0 and waits == wakes <= 1,
           'invalid worker lifecycle statistics')
-    return dict(entry_count=len(history), worker=True, switches=switches, waits=waits, wakes=wakes,
+    return dict(entry_count=len(history), worker=True, suspended_context=True, switches=switches, waits=waits, wakes=wakes,
                 notifications=history[2:6], fls_freed=len(values), exit_code=MARKER, browser=False)
 
 

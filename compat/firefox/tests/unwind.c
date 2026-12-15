@@ -627,10 +627,19 @@ static void backtrace_cases(void) {
 static bool trio_module(void *ctx,const kwin_vm *owner,u64 module) {
     return ctx==owner && (module==in[3].base || module==in[4].base || module==in[2].base);
 }
-static void trio_cases(void) {
-    const u64 driver=0x6000e000;
-    u8 page[256]={0};
-    u64 launch[3];
+static bool quad_module(void *ctx,const kwin_vm *owner,u64 module) {
+    return trio_module(ctx,owner,module) || (ctx==owner && module==in[1].base);
+}
+static bool exe_module(void *ctx,const kwin_vm *owner,u64 module) {
+    return quad_module(ctx,owner,module) || (ctx==owner && module==APP);
+}
+static void runtime_cases(bool moz,bool exe) {
+    const u64 driver=moz?0x60010000:0x6000e000;
+    u8 page[512]={0};
+    u64 launch[5]={0};
+    bool (*bind)(struct kwin_ff_unwind *,struct kwin_process *,
+                 const struct kwin_dll_registry *,const struct kwin_five_guard *)=
+        exe?kwin_ff_unwind_bind_exe:moz?kwin_ff_unwind_bind_moz:kwin_ff_unwind_bind_trio;
     struct kwin_ff_unwind s={0};
     struct kwin_process p={0};
     static struct kwin_dll_registry reg;
@@ -638,18 +647,48 @@ static void trio_cases(void) {
     C(v && kwin_invoke_map(v) && kwin_ff_unwind_open(&s,v));
     reg.modules[0]=(struct kwin_dll_module){.base=driver,.image_size=8192,.kind=KWIN_DLL_MAIN};
     reg.modules[1]=(struct kwin_dll_module){.base=KWIN_THUNK_VA,.image_size=8192,.kind=KWIN_DLL_BUILTIN};
-    reg.count=5;reg.order_count=3;
-    for (u32 j=0;j<3;++j) {
-        u32 i=j==2?2:3+j;
+    reg.count=exe?12:moz?8:5;reg.order_count=moz?4:3;
+    reg.linked=false;
+    if (moz) {
+        reg.modules[6]=(struct kwin_dll_module){.base=0x60014000,.image_size=4096,.kind=KWIN_DLL_BUILTIN};
+        reg.modules[7]=(struct kwin_dll_module){.base=0x4e130000,.image_size=4096,.kind=KWIN_DLL_BUILTIN};
+        C(kwin_vm_map(v,0x60014000,4096,KWIN_VM_R,NULL,0));
+        C(kwin_vm_map(v,0x4e130000,4096,KWIN_VM_R,NULL,0));
+    }
+    if (exe) {
+        for (u32 j=8;j<12;++j) {
+            u64 addr=0x4e134000+(j-8)*4096;
+            reg.modules[j]=(struct kwin_dll_module){.base=addr,.image_size=4096,.kind=KWIN_DLL_BUILTIN};
+            C(kwin_vm_map(v,addr,4096,KWIN_VM_R,NULL,0));
+        }
+        u8 stub[512]={0};
+        const u64 entries[]={APP+0x3aeb0,APP+0x34a80,APP+0x38120};
+        const u32 ends[]={0x40,0x140,0x190};
+        for (u32 j=0;j<3;++j) {
+            u32 ret=ends[j],disp=4096+8*j-ret;
+            stub[ret-6]=0xff;stub[ret-5]=0x15;
+            memcpy(stub+ret-4,&disp,4);
+        }
+        C(kwin_vm_map(v,0x60012000,4096,KWIN_VM_R|KWIN_VM_X,stub,sizeof stub));
+        C(kwin_vm_map(v,0x60013000,4096,KWIN_VM_R,entries,sizeof entries));
+    }
+    for (u32 j=0;j<reg.order_count+(exe?1u:0u);++j) {
+        u32 i=j==4?0:j==3?1:j==2?2:3+j;
         const struct kwin_pe_plan *pl=plan+i;
-        struct kwin_dll_module *m=reg.modules+j+2;
+        struct kwin_dll_module *m=reg.modules+(j==4?0:j+2);
         *m=order.graph.modules[i];
-        m->dependencies=j==2?12u:j==1?4u:0u;
-        reg.order[j]=2+j;
+        m->dependencies=j==4?0x3cu:j==3?28u:j==2?12u:j==1?4u:0u;
+        if (j<4) reg.order[j]=2+j;
         u8 *src=m->image=malloc(pl->image_size);
         C(src);
         memcpy(src,copies[i].image,pl->image_size);
-        if (i==2) {
+        if (!i) {
+            kdput64(src+0x70208,in[3].base+0x1a920);
+            kdput64(src+0x70248,in[4].base+0x4350);
+        } else if (i==1) {
+            kdput64(src+0xaab50,in[3].base+0x1a920);
+            kdput64(src+0xaaba8,in[4].base+0x4350);
+        } else if (i==2) {
             kdput64(src+0x63268,in[3].base+0x1a920);
             kdput64(src+0x632f0,in[4].base+0x4350);
             kdput64(src+0x63188,kwin_invoke_address(KU_BACKTRACE));
@@ -662,29 +701,54 @@ static void trio_cases(void) {
                 ((d->flags&KWIN_PE_W)?KWIN_VM_W:0);
             C(kwin_vm_map(v,m->base+d->rva,d->size,perms,src+d->rva,d->size));
         }
+        if (j==4) continue;
         u32 ret=0x40+0x50*j;
         page[ret-6]=0xff;page[ret-5]=0x15;
         u32 disp=4096+j*8-ret;
         memcpy(page+ret-4,&disp,4);
         launch[j]=m->base+m->entry_rva;
     }
+    if (moz) {
+        launch[4]=launch[3];
+        launch[3]=in[1].base+0x52090;
+        page[0x17a]=0xff;page[0x17b]=0x15;
+        u32 disp=4096+32-0x180; memcpy(page+0x17c,&disp,4);
+    }
     C(kwin_vm_map(v,driver,4096,KWIN_VM_R|KWIN_VM_X,page,sizeof page));
     C(kwin_vm_map(v,driver+4096,4096,KWIN_VM_R,launch,sizeof launch));
     C(kwin_vm_map(v,TOP-0x200000,0x200000,KWIN_VM_R|KWIN_VM_W,NULL,0));
-    C(kwin_process_fixture(&p,v,"C:\\KamenOS\\trio.exe",driver,8192,0,TOP-0x200000,TOP));
+    C(kwin_process_fixture(&p,v,"C:\\KamenOS\\trio.exe",reg.modules[0].base,reg.modules[0].image_size,0,TOP-0x200000,TOP));
     C(kwin_vm_seal(v));
-    C(!kwin_ff_unwind_bind_trio(&s,&p,&reg,&guard));
+    C(!bind(&s,&p,&reg,&guard));
     reg.linked=true;
     reg.order[0]=4;
-    C(!kwin_ff_unwind_bind_trio(&s,&p,&reg,&guard));
+    C(!bind(&s,&p,&reg,&guard));
     reg.order[0]=2;
     reg.modules[1].image_size=0;
-    C(!kwin_ff_unwind_bind_trio(&s,&p,&reg,&guard));
+    C(!bind(&s,&p,&reg,&guard));
     reg.modules[1].image_size=8192;
-    C(kwin_ff_unwind_bind_trio(&s,&p,&reg,&guard));
-    C(s.trio && !s.duo && !s.leaf && s.rows==1858 && s.handlers==617 && s.chained==390);
-    C(!kwin_ff_unwind_bind_trio(&s,&p,&reg,&guard));
-    C(kwin_ff_unwind_arm(&s,v,trio_module));
+    if (moz) {
+        reg.count=7;
+        C(!bind(&s,&p,&reg,&guard));
+        reg.count=exe?12:8;
+        C(!kwin_ff_unwind_bind_trio(&s,&p,&reg,&guard));
+    } else C(!kwin_ff_unwind_bind_moz(&s,&p,&reg,&guard));
+    if (exe) C(!kwin_ff_unwind_bind_moz(&s,&p,&reg,&guard));
+    else C(!kwin_ff_unwind_bind_exe(&s,&p,&reg,&guard));
+    C(bind(&s,&p,&reg,&guard));
+    if (exe) C(s.exe && !s.moz && !s.trio && !s.duo && !s.leaf && s.rows==3954 &&
+               s.handlers==682 && s.chained==412);
+    else if (moz) C(s.moz && !s.trio && !s.duo && !s.leaf && s.rows==2943 &&
+               s.handlers==628 && s.chained==395);
+    else C(!s.moz && s.trio && !s.duo && !s.leaf && s.rows==1858 && s.handlers==617 && s.chained==390);
+    C(!bind(&s,&p,&reg,&guard));
+    C(kwin_ff_unwind_arm(&s,v,exe?exe_module:moz?quad_module:trio_module));
+    if (exe) {
+        C(!kwin_ff_unwind_boundary(&s,0x60012140,BASE+248));
+        C(!kwin_ff_unwind_boundary(&s,0x60012190,BASE+248));
+        C(kwin_ff_unwind_boundary(&s,0x60012040,BASE+248));
+        C(!kwin_ff_unwind_boundary(&s,0x60012040,BASE+248));
+    }
     struct regs r=live_args(KU_BACKTRACE,0,4,OUT);
     interrupted=&r;
     write_word(v,r.rsp,in[2].base+0x1809c);
@@ -694,12 +758,25 @@ static void trio_cases(void) {
     write_word(v,r.rsp,in[3].base+0x19ba4);
     write_word(v,BASE+40,driver+0xe1);
     C(!kwin_ff_unwind_call(&s,&p,&r) && !s.terminal);
-    write_word(v,BASE+40,driver+0xe0);
+    if (exe) {
+        write_word(v,BASE+40,0x60012191);
+        C(!kwin_ff_unwind_call(&s,&p,&r) && !s.terminal);
+        write_word(v,BASE+40,0x60012040);
+        C(!kwin_ff_unwind_call(&s,&p,&r) && !s.terminal);
+        write_word(v,BASE+40,0x60012190);
+    } else if (moz) {
+        write_word(v,BASE+40,driver+0x131);
+        C(!kwin_ff_unwind_call(&s,&p,&r) && !s.terminal);
+        write_word(v,BASE+40,driver+0x181);
+        C(!kwin_ff_unwind_call(&s,&p,&r) && !s.terminal);
+        write_word(v,BASE+40,driver+0x180);
+    } else write_word(v,BASE+40,driver+0xe0);
     C(kwin_ff_unwind_call(&s,&p,&r) && s.terminal && r.rip==ABI_RETURN+16);
     interrupted=NULL;
     kwin_process_release(&p);
     kwin_vm_destroy(v);
-    for (u32 j=0;j<3;++j) free(reg.modules[2+j].image);
+    if (exe) free(reg.modules[0].image);
+    for (u32 j=0;j<reg.order_count;++j) free(reg.modules[2+j].image);
 }
 
 static bool subscribe(u32 op,u64 a,u64 b,int shift,u64 *result) {
@@ -736,6 +813,29 @@ static void registration_cases(void) {
     C(!kwin_ff_unwind_boundary(s,boundary,root_sp));
     C(kwin_five_classify(&guard,handler)==KWIN_FIVE_CANDIDATE);
     C(kwin_five_classify(&guard,filter)==KWIN_FIVE_CANDIDATE);
+    /* Scheduled profile: exact primary only. No guest FX transfer. */
+    struct kwin_thread_view primary={.tid=p->tid,.teb=p->layout.teb,
+                                    .stack_limit=p->stack_limit,.stack_top=p->stack_top};
+    C(!p->active && !s->filter);
+    p->active=&primary;
+    C(subscribe(KU_FILTER,filter,0,0,&a) && !a && s->filter==filter);
+    C(!subscribe(KU_FILTER,filter+1,0,0,&a) && s->filter==filter);
+    C(!subscribe(KU_FILTER,0,0,1,&a) && s->filter==filter);
+    C(!subscribe(KU_ADD_VEH,1,handler,0,&a) && !s->nvec);
+    ++primary.tid;
+    C(!subscribe(KU_FILTER,0,0,0,&a) && s->filter==filter);
+    --primary.tid;
+    ++primary.teb;
+    C(!subscribe(KU_FILTER,0,0,0,&a) && s->filter==filter);
+    --primary.teb;
+    --primary.stack_top;
+    C(!subscribe(KU_FILTER,0,0,0,&a) && s->filter==filter);
+    ++primary.stack_top;
+    ++primary.stack_limit;
+    C(!subscribe(KU_FILTER,0,0,0,&a) && s->filter==filter);
+    --primary.stack_limit;
+    C(subscribe(KU_FILTER,0,0,0,&a) && a==filter && !s->filter);
+    p->active=NULL;
     C(!subscribe(KU_ADD_VEH,1,handler,1,&a));
     C(!subscribe(KU_ADD_VEH,1,handler+1,0,&a));
     C(!subscribe(KU_ADD_VEH,1,ABI_BASE+0x1a920,0,&a));
@@ -885,7 +985,9 @@ int main(int argc,char **argv) {
     registration_cases();
     C(observed.wer.pending && observed.wer.status==0xafe1);
     close_mirror();
-    trio_cases();
+    runtime_cases(false,false);
+    runtime_cases(true,false);
+    runtime_cases(true,true);
     kwin_ff_order_close(&order);
     kwin_vm_destroy(vm);
     C(!live);

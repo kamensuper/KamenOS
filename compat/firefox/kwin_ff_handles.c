@@ -452,7 +452,54 @@ u32 kwin_ffh_port_post(struct kwin_ff_handles *s,u64 handle,u32 bytes,u64 key,u6
     return e?e:push_packet(q,bytes,key,over,now);
 }
 
-/* Process ownership is ALWAYS the one attached guest. There is no host PID
+/* Supervisor-only lifecycle pair. No new object is published unless
+ * both allocations fit. A final guest close never cancels the child. */
+u32 kwin_ffh_child_pair(struct kwin_ff_handles *s,u32 pid,u32 tid,u64 out[2]) {
+    if (!s || !s->owner || !pid || !tid || !out || pid==tid) return BAD_PARAM;
+    u16 free[2]={0};
+    u32 count=0;
+    for (u16 i=0;i<KWIN_FFH_CAP;i++) {
+        const struct kwin_ffh_object *o=s->objects+i;
+        if (!o->refs) { if (count<2) free[count++]=i;continue; }
+        if ((o->type==KFFH_PROCESS && o->holder==pid) ||
+            (o->type==KFFH_THREAD && o->holder==tid)) return BAD_PARAM;
+    }
+    if (count!=2 || s->active>KWIN_FFH_CAP-2 || serial>0x3ffffdu) return LIMIT;
+    struct kwin_ffh_object *p=s->objects+free[0],*t=s->objects+free[1];
+    *p=(struct kwin_ffh_object){.type=KFFH_PROCESS,.holder=pid,.manual=true,.count=259};
+    *t=(struct kwin_ffh_object){.type=KFFH_THREAD,.holder=tid,.manual=true,.count=259};
+    struct kwin_ffh_handle *hp=allocate(s,free[0],0x101000,0);
+    struct kwin_ffh_handle *ht=hp?allocate(s,free[1],0x100802,0):NULL;
+    if (!ht) {
+        if (hp) retire(s,hp);
+        *p=*t=(struct kwin_ffh_object){0};
+        return LIMIT;
+    }
+    out[0]=hp->number;
+    out[1]=ht->number;
+    return 0;
+}
+bool kwin_ffh_child_finish(struct kwin_ff_handles *s,u32 pid,u32 tid,u32 status) {
+    if (!s || !s->owner || !pid || !tid || pid==tid) return false;
+    struct kwin_ffh_object *pair[2]={0};
+    for (u16 i=0;i<KWIN_FFH_CAP;i++) {
+        struct kwin_ffh_object *o=s->objects+i;
+        if (!o->refs) continue;
+        u32 slot;
+        if (o->type==KFFH_PROCESS && o->holder==pid) slot=0;
+        else if (o->type==KFFH_THREAD && o->holder==tid) slot=1;
+        else continue;
+        if (pair[slot] || !o->manual || o->signaled || o->count!=259) return false;
+        pair[slot]=o;
+    }
+    for (u32 j=0;j<2;j++) if (pair[j]) {
+        pair[j]->count=status;
+        pair[j]->signaled=true;
+    }
+    return true;
+}
+
+/* Self access is ALWAYS the one attached guest. There is no host PID
  * table. Jobs pin associated ports independently of user handle lifetime.
  * A job with an attached process survives its final user-space CloseHandle
  * until process teardown, as does its association. */

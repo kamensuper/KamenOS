@@ -1,0 +1,30 @@
+{
+  "checked_protocol": true,
+  "cpu": "max,la57=off,+nx,+rdrand",
+  "desktop_seconds": 13.6,
+  "desktop_sha256": "5e2f2165984772357c5147118ee41862e46e228769faa6a1b263946bbcdafdab",
+  "elapsed_seconds": 21.54,
+  "firmware": "uefi",
+  "guest_disks": 0,
+  "iso": "kamenos-win64-exe.iso",
+  "iso_sha256": "7ee28c8aeee14638ae93dac34cc55d6d4fa1897c6fa6333a70969148de53edc4",
+  "keyboard_verified": true,
+  "mode": "diagnostic",
+  "network": false,
+  "ovmf_code_sha256": "624e06de18b4fa535e90db7160d00d3d07d206422b89999bf1e27d920264e4e0",
+  "ovmf_vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e",
+  "passed": true,
+  "protections": true,
+  "qemu": {
+    "package": "Debian 1:10.0.13+ds-0+deb13u1",
+    "qemu": {
+      "major": 10,
+      "micro": 13,
+      "minor": 0
+    }
+  },
+  "qemu_exit": 0,
+  "ram_mib": 512,
+  "serial_sha256": "435c0607db621ded109e89163ff62c87e8bb97272cd174e15ec65d2f0575a857",
+  "terminal_sha256": "e9df69f7413dc6ad79809a54e0ab73a4e67c7aec47178726c2e9e2ee1a8f07e3"
+}

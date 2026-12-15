@@ -4,6 +4,7 @@
 #include "kwin_usage.h"
 #ifdef KWIN_THREAD_LAB_ENABLED
 #include "kwin_vm.h"
+#include "../compat/threads/kwin_threads.h"
 #endif
 
 #define USER_LIMIT (1ULL << 47)
@@ -38,13 +39,47 @@ static struct {
  * pointers, or the inactive contents of empty x87 stack slots. The active
  * guest FX storage is never exposed by pointer; the caller owns the copy.
  * A scheduler can replace the active owner and is deliberately excluded. */
+#ifdef KWIN_FF_IRQ_WITNESS
+#include "kwin_irq_guard.h"
+static struct kwin_irq_guard last_driver_irq;
+static u64 irq_cr3(void) {
+    u64 x;
+    __asm__ volatile ("mov %%cr3,%0":"=r"(x));
+    return x;
+}
+#endif
 static const struct regs *interrupted_user;
 static bool fx_active(const struct regs *r) {
     return r && r==interrupted_user && run.out && run.service && !run.schedule &&
         r->vec==0x80 && !r->err && r->cs==0x23 && r->ss==0x1b;
 }
+static u64 read_msr(u32 index);
+#ifdef KWIN_THREAD_LAB_ENABLED
+/* A process accounting bank is never transferable between address spaces.
+ * Match the two trusted relay views, not TEB data supplied by user memory. */
+static bool usage_lane(const struct kwin_process *p,const kwin_vm *vm,u64 teb,u64 rsp) {
+    if (!p || p->vm!=vm || !p->active || !p->tid) return false;
+    const struct kwin_thread_view *t=p->active;
+    if (t->teb!=teb || rsp<t->stack_limit || rsp>=t->stack_top) return false;
+    if (t->tid==p->tid)
+        return teb==p->layout.teb && t->stack_limit==p->stack_limit && t->stack_top==p->stack_top;
+    return p->tid!=UINT32_MAX && t->tid==p->tid+1 && teb==KWIN_WORKER_TEB &&
+        t->stack_limit==KWIN_WORKER_LOW && t->stack_top==KWIN_WORKER_TOP;
+}
+#endif
 bool kwin_enter_usage_current(const struct regs *r,const struct kwin_usage *s) {
-    return s && s==run.usage && fx_active(r);
+    if (!s || s!=run.usage) return false;
+    if (!run.schedule) return !s->scheduled && fx_active(r);
+#ifdef KWIN_THREAD_LAB_ENABLED
+    if (!r || r!=interrupted_user || !run.out || !run.service || run.child_fault ||
+        r->vec!=0x80 || r->err || r->cs!=0x23 || r->ss!=0x1b) return false;
+    u64 cr3;
+    __asm__ volatile ("mov %%cr3,%0" : "=r"(cr3));
+    return cr3 && cr3==kwin_vm_cr3(s->owner) &&
+        usage_lane(s->scheduled,s->owner,read_msr(0xc0000102u),r->rsp);
+#else
+    return false;
+#endif
 }
 bool kwin_enter_snapshot_fx(const struct regs *r,u8 out[512]) {
     if (!out || !fx_active(r)) return false;
@@ -128,6 +163,12 @@ static bool reschedule(struct regs *r) {
     struct kwin_resume next = {0};
     bool fault = r->vec < 32;
     if (!run.schedule(run.ctx, r, guest_fx, &next)) return false;
+    if (run.usage) {
+        const struct kwin_usage *s=run.usage;
+        if (fault || (next.vm && next.vm!=s->owner) ||
+            !usage_lane(s->scheduled,s->owner,next.vm?next.teb:read_msr(0xc0000102u),r->rsp))
+            return false;
+    }
     if (!next.vm) return !fault && !next.teb;
     u64 cr3 = kwin_vm_cr3(next.vm);
     if (!cr3 || r->cs != 0x23 || r->ss != 0x1b ||
@@ -162,6 +203,9 @@ static void dispatch_trap(struct regs *r) {
     if (r->vec < 32) finish(r, KWIN_FAULT);
     if (pit_ticks - run.started >= run.tick_limit) finish(r, KWIN_TIMEOUT);
     if (r->vec == 32) { /* timer IRQ, already acknowledged */
+#ifdef KWIN_FF_IRQ_WITNESS
+        kwin_irq_guard_observe(&last_driver_irq,r,irq_cr3(),read_msr(0xc0000102u));
+#endif
 #ifdef KWIN_THREAD_LAB_ENABLED
         if (run.schedule) {
             __asm__ volatile("fxsave64 %0; fninit; ldmxcsr %1"
@@ -175,6 +219,10 @@ static void dispatch_trap(struct regs *r) {
     }
     if (r->vec != 0x80) finish(r, KWIN_PROTOCOL);
     if (++run.out->calls > run.call_limit) finish(r, KWIN_TIMEOUT);
+#ifdef KWIN_FF_IRQ_WITNESS
+    if (last_driver_irq.valid)
+        (void)kwin_irq_guard_consume(&last_driver_irq,r,irq_cr3(),read_msr(0xc0000102u));
+#endif
 
     switch (r->rax) {
     case 1:
@@ -247,8 +295,18 @@ int kwin_enter_ex(u64 cr3_pa, u64 entry, u64 rsp, kwin_write_fn write,
         !irq_alive || !supported_cpu(cr3_pa))
         return KWIN_INVALID;
 
-    if (options && options->usage && (options->schedule || !options->service ||
-        !kwin_usage_admits(options->usage,cr3_pa,options->teb))) return KWIN_INVALID;
+    if (options && options->usage_process && (!options->schedule || !options->usage))
+        return KWIN_INVALID;
+    if (options && options->usage) {
+        if (options->child_fault || !options->service ||
+            !kwin_usage_admits(options->usage,cr3_pa,options->teb)) return KWIN_INVALID;
+#ifdef KWIN_THREAD_LAB_ENABLED
+        const struct kwin_process *p=options->usage_process;
+        if (options->schedule && (!p || !kwin_process_ready(p) ||
+            options->teb!=p->layout.teb || !usage_lane(p,options->usage->owner,options->teb,rsp)))
+            return KWIN_INVALID;
+#endif
+    }
 
     /* GUI paths may compose native demo windows on this supervisor stack.
        Avoid paying for the large transient stack on ordinary boots. */
@@ -270,6 +328,9 @@ int kwin_enter_ex(u64 cr3_pa, u64 entry, u64 rsp, kwin_write_fn write,
     u64 top = large_stack ? ((u64)large_stack + 512 * 1024 + 16) & ~15ULL :
                            (u64)(trap_stack + sizeof trap_stack);
     kwin_cpu_arm(top);
+#ifdef KWIN_FF_IRQ_WITNESS
+    last_driver_irq=(struct kwin_irq_guard){0};
+#endif
     run.out = out;
     run.write = write;
     run.ctx = ctx;
@@ -283,13 +344,20 @@ int kwin_enter_ex(u64 cr3_pa, u64 entry, u64 rsp, kwin_write_fn write,
     run.usage = options ? options->usage : NULL;
     if (run.usage) {
         run.usage->teb=options->teb;
+        run.usage->scheduled=options->usage_process;
         kwin_usage_transition(run.usage,KUS_USER);
     }
 
     kwin_arch_enter(cr3_pa, entry, rsp, options ? options->teb : 0);
+#ifdef KWIN_FF_IRQ_WITNESS
+    last_driver_irq=(struct kwin_irq_guard){0};
+#endif
 
     /* Resumed in the original address space with IF clear. */
-    if (run.usage) kwin_usage_transition(run.usage,KUS_STOPPED);
+    if (run.usage) {
+        kwin_usage_transition(run.usage,KUS_STOPPED);
+        run.usage->scheduled=NULL;
+    }
     run.usage=NULL;
     kwin_cpu_disarm();
     if (sep_cs) write_msr(SYSENTER_CS_MSR, sep_cs);

@@ -6,6 +6,7 @@
  * English (United States), matching its ANSI-1252 NT-string conversion.
  * Unsupported fields/locales must not fall through to plausible-looking data. */
 #include "kwin_nls.h"
+#include "kwin_primary.h"
 
 enum { BAD_PARAMETER=87, SHORT=122, NO_ACCESS=998, BAD_FLAGS=1004,
        NAME_MAX_UNITS=85, CP_ANSI=0, CP_THREAD=3, US_ASCII=20127, UTF8=65001 };
@@ -387,7 +388,7 @@ static bool allowed(const struct kwin_nls *s,u64 proc) {
            s->approved(s->policy,s->owner,proc);
 }
 static bool enumerate(struct kwin_nls *s,struct kwin_process *p,struct regs *r,const u64 *a) {
-    if (p->active || !s->approved || !s->policy) return false;
+    if (!kwin_primary_lane(p,r) || !s->approved || !s->policy) return false;
     if (!a[0] || a[3]) return fail(p,r,BAD_PARAMETER);
     const u32 flags=(u32)a[1];
     if (flags&~(u32)NLS_FLAGS) return fail(p,r,BAD_FLAGS);
@@ -412,7 +413,7 @@ static bool enumerate(struct kwin_nls *s,struct kwin_process *p,struct regs *r,c
     return true;
 }
 static bool complete(struct kwin_nls *s,struct kwin_process *p,struct regs *r) {
-    if (!s->depth || s->depth>KNLS_DEPTH || p->active ||
+    if (!s->depth || s->depth>KNLS_DEPTH || !kwin_primary_lane(p,r) ||
         r->rip!=kwin_invoke_address(KNLS_RETURN)+7) return false;
     const struct kwin_nls_frame f=s->frames[s->depth-1];
     u64 back;

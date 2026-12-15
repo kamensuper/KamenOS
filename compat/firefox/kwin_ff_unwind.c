@@ -323,12 +323,16 @@ bool kwin_ff_unwind_bind_duo(struct kwin_ff_unwind *s,struct kwin_process *p,
     return true;
 }
 
-/* Three-runtime stage. This is deliberately separate from both dual
- * runtime and full Firefox activation. No Mozilla image may be present;
- * the only exception-frame roots are the three immutable driver calls.
+/* Release-specific three-runtime, four-library and full five-image
+ * profiles. Private unwind roots must match their own fixed drivers
+ * and genuine validated DLL, TLS or primary entry edges.
  * Keep image indexes in the same canonical order as the five-file set.
  * A trusted typed binder must validate all imports before this stage. */
 #define KU_TRIO_DRIVER UINT64_C(0x6000e000)
+#define KU_MAIN_DRIVER UINT64_C(0x60012000)
+#define KU_MAIN_BASE UINT64_C(0x140000000)
+#define KU_QUAD_DRIVER UINT64_C(0x60010000)
+#define KU_MOZ_BASE UINT64_C(0x180000000)
 #define KU_CPP_BASE UINT64_C(0x181000000)
 static bool entry_edge(const kwin_vm *vm,u64 pc,u64 slot,u64 entry) {
     u64 va=0;
@@ -339,16 +343,19 @@ static bool entry_edge(const kwin_vm *vm,u64 pc,u64 slot,u64 entry) {
         kd32(call+2)==slot-pc && ro(vm,slot,8) && kwin_vm_read(vm,&va,slot,8) &&
         va==entry && kwin_vm_check(vm,va,1,RX);
 }
-bool kwin_ff_unwind_bind_trio(struct kwin_ff_unwind *s,struct kwin_process *p,
-                             const struct kwin_dll_registry *r,const struct kwin_five_guard *g) {
+static bool bind_runtime_group(struct kwin_ff_unwind *s,struct kwin_process *p,
+                             const struct kwin_dll_registry *r,const struct kwin_five_guard *g,bool moz,bool exe) {
+    const u64 driver=moz?KU_QUAD_DRIVER:KU_TRIO_DRIVER;
+    const u64 main=exe?KU_MAIN_BASE:driver;
+    if (exe && !moz) return false;
     if (!s || s->bound || s->process || s->guard || s->rows || !p || p->active ||
-        p->vm!=s->owner || !kwin_process_ready(p) || p->image_base!=KU_TRIO_DRIVER ||
-        !r || !r->linked || r->failed || r->count!=5 || r->order_count!=3 ||
-        r->modules[0].kind!=KWIN_DLL_MAIN || r->modules[0].base!=KU_TRIO_DRIVER ||
-        r->modules[0].image_size!=8192 || r->modules[1].kind!=KWIN_DLL_BUILTIN ||
+        p->vm!=s->owner || !kwin_process_ready(p) || p->image_base!=main ||
+        !r || !r->linked || r->failed || r->count!=(exe?12u:moz?8u:5u) || r->order_count!=(moz?4u:3u) ||
+        r->modules[0].kind!=KWIN_DLL_MAIN || r->modules[0].base!=main ||
+        r->modules[0].image_size!=(exe?0x10a000u:8192u) || r->modules[1].kind!=KWIN_DLL_BUILTIN ||
         r->modules[1].base!=KWIN_THUNK_VA || r->modules[1].image_size!=8192 ||
         !g || !g->seeded || !g->indexed || !g->pair.seeded || !g->pair.indexed) return false;
-    for (u32 j=0;j<2;++j) {
+    for (u32 j=0;j<(exe?0u:moz?1u:2u);++j) {
         u64 base=g->pair.config[j].base;
         struct kwin_vm_view v;
         if (!kwin_vm_query(s->owner,base,&v) || v.access || v.allocation ||
@@ -377,7 +384,7 @@ bool kwin_ff_unwind_bind_trio(struct kwin_ff_unwind *s,struct kwin_process *p,
             !ro(s->owner,m->base+m->plan->iat_rva,m->plan->iat_size) ||
             !ro(s->owner,m->base+slot,24) || kd64(m->image+slot)!=KFF_CHECK_VA ||
             kd64(m->image+slot+16)!=KFF_DISPATCH_VA ||
-            !entry_edge(s->owner,KU_TRIO_DRIVER+0x40+0x50*i,KU_TRIO_DRIVER+4096+8*i,
+            !entry_edge(s->owner,driver+0x40+0x50*i,driver+4096+8*i,
                         m->base+m->entry_rva)) return false;
     }
     const struct ku_module *cpp=s->image+2;
@@ -386,11 +393,75 @@ bool kwin_ff_unwind_bind_trio(struct kwin_ff_unwind *s,struct kwin_process *p,
         kd64(cpp->stage+0x63268)!=KFR_BASE+0x1a920 ||
         kd64(cpp->stage+0x632f0)!=KFP_BASE+0x4350 ||
         kd64(s->image[4].stage+0x5098)!=KFR_BASE+0x1a920) return false;
+    if (moz) {
+        const struct kwin_dll_module *m=r->modules+5;
+        const struct kwin_lcfg *a=g->pair.config+1;
+        if (r->order[3]!=5 || m->kind!=KWIN_DLL_PRIVATE ||
+            !m->pinned || !m->refs || m->dependencies!=28 || !m->plan ||
+            m->base!=KU_MOZ_BASE || m->image_size!=0xb9000 || m->entry_rva!=0x53640 ||
+            m->plan->entry_rva!=m->entry_rva || m->plan->iat_rva!=0xaa578 ||
+            m->plan->iat_size!=0x8c0 || a->base!=m->base || a->image_size!=m->image_size ||
+            a->guard_flags!=0x500 || a->gfids_count!=553 || a->cookie_rva!=0xae040 ||
+            !module(s,1,m->plan,m->image,m->base,m->image_size) || s->image[1].pdata!=0xb2000 ||
+            s->rows!=2943 || s->handlers!=628 || s->chained!=395 ||
+            !ro(s->owner,m->base+0xaa578,0x8c0) || !ro(s->owner,m->base+0xa2458,24) ||
+            !ro(s->owner,m->base+0xa24f8,16) || kd64(m->image+0xa2458)!=KFF_CHECK_VA ||
+            kd64(m->image+0xa2468)!=KFF_DISPATCH_VA ||
+            kd64(m->image+0xaab50)!=KFR_BASE+0x1a920 || kd64(m->image+0xaaba8)!=KFP_BASE+0x4350 ||
+            kd64(m->image+0xa24f8)!=m->base+0x52090 || kd64(m->image+0xa2500) ||
+            !entry_edge(s->owner,driver+0x130,driver+4096+24,m->base+0x52090) ||
+            !entry_edge(s->owner,driver+0x180,driver+4096+32,m->base+m->entry_rva) ||
+            r->modules[6].kind!=KWIN_DLL_BUILTIN || r->modules[6].base!=0x60014000 ||
+            r->modules[6].image_size!=4096 || !ro(s->owner,0x60014000,4096) ||
+            r->modules[7].kind!=KWIN_DLL_BUILTIN || r->modules[7].base!=0x4e130000 ||
+            r->modules[7].image_size!=4096 || !ro(s->owner,0x4e130000,4096)) return false;
+    }
+    if (exe) {
+        const struct kwin_dll_module *m=r->modules;
+        const struct kwin_lcfg *a=g->pair.config;
+        if (!m->pinned || !m->refs || m->dependencies!=0x3c || !m->plan ||
+            m->entry_rva!=0x3aeb0 || m->plan->entry_rva!=m->entry_rva ||
+            m->plan->iat_rva!=0x6f9d8 || m->plan->iat_size!=0xab8 ||
+            a->base!=main || a->image_size!=m->image_size || a->guard_flags!=0x500 ||
+            a->gfids_count!=303 || a->cookie_rva!=0x75040 || a->taken_iat_count!=1 ||
+            !module(s,0,m->plan,m->image,m->base,m->image_size) || s->image[0].pdata!=0x76000 ||
+            s->rows!=3954 || s->handlers!=682 || s->chained!=412 ||
+            !ro(s->owner,main+0x6f9d8,0xab8) || !ro(s->owner,main+0x6d9b0,24) ||
+            !ro(s->owner,main+0x6da38,24) || kd64(m->image+0x6d9b0)!=KFF_CHECK_VA ||
+            kd64(m->image+0x6d9c0)!=KFF_DISPATCH_VA ||
+            kd64(m->image+0x70208)!=KFR_BASE+0x1a920 || kd64(m->image+0x70248)!=KFP_BASE+0x4350 ||
+            kd64(m->image+0x6da38)!=main+0x34a80 || kd64(m->image+0x6da40)!=main+0x38120 ||
+            kd64(m->image+0x6da48) ||
+            !entry_edge(s->owner,KU_MAIN_DRIVER+0x40,KU_MAIN_DRIVER+4096,main+0x3aeb0) ||
+            !entry_edge(s->owner,KU_MAIN_DRIVER+0x140,KU_MAIN_DRIVER+4104,main+0x34a80) ||
+            !entry_edge(s->owner,KU_MAIN_DRIVER+0x190,KU_MAIN_DRIVER+4112,main+0x38120))
+            return false;
+        for (u32 j=8;j<12;++j) {
+            const struct kwin_dll_module *h=r->modules+j;
+            if (h->kind!=KWIN_DLL_BUILTIN || h->base!=0x4e134000+(j-8)*4096 ||
+                h->image_size!=4096 || !ro(s->owner,h->base,4096)) return false;
+        }
+    }
     s->guard=g;
     s->process=p;
-    s->trio=true;
+    s->trio=!moz;
+    s->moz=moz && !exe;
+    s->exe=exe;
     s->bound=true;
     return true;
+}
+
+bool kwin_ff_unwind_bind_trio(struct kwin_ff_unwind *s,struct kwin_process *p,
+                             const struct kwin_dll_registry *r,const struct kwin_five_guard *g) {
+    return bind_runtime_group(s,p,r,g,false,false);
+}
+bool kwin_ff_unwind_bind_moz(struct kwin_ff_unwind *s,struct kwin_process *p,
+                             const struct kwin_dll_registry *r,const struct kwin_five_guard *g) {
+    return bind_runtime_group(s,p,r,g,true,false);
+}
+bool kwin_ff_unwind_bind_exe(struct kwin_ff_unwind *s,struct kwin_process *p,
+                             const struct kwin_dll_registry *r,const struct kwin_five_guard *g) {
+    return bind_runtime_group(s,p,r,g,true,true);
 }
 
 static bool overlaps_row(const struct ku_function *a,const struct ku_function *b) {
@@ -719,17 +790,25 @@ static bool virtual_unwind(const struct kwin_ff_unwind *s,struct regs *r,const u
  * The remainder of the integer registers and saved user SIMD data come
  * from the interrupted user frame. Never surface supervisor FX pointers.
  * https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-rtlcapturecontext */
+/* Registration consumes the authenticated caller PC only. The scheduled
+ * profile is not authorized to transfer FX state. It must still match the
+ * real user frame, stack, RX address, exact signed import and owner below. */
+static bool caller_pc(const struct kwin_ff_unwind *s,const struct regs *r,u64 *pc) {
+    return s && r && pc && stack(s,r->rsp,40) && r->vec==0x80 && !r->err &&
+        r->cs==0x23 && r->ss==0x1b && (r->rflags&~UINT64_C(0x8d5))==0x202 &&
+        kwin_vm_read(s->owner,pc,r->rsp,8) && kwin_vm_check(s->owner,*pc,1,RX);
+}
 static bool capture(const struct kwin_ff_unwind *s,const struct regs *r,struct ku_ctx *c) {
-    if (!s || !r || !c || !stack(s,r->rsp,40) || r->vec!=0x80 || r->err ||
-        r->cs!=0x23 || r->ss!=0x1b || (r->rflags&~UINT64_C(0x8d5))!=0x202) return false;
+    u64 pc;
+    if (!c || !caller_pc(s,r,&pc)) return false;
     *c=(struct ku_ctx){
         .flags=0x10000fu,.cs=0x23,.ds=0x1b,.es=0x1b,.fs=0x1b,.gs=0x1b,.ss=0x1b,
         .eflags=(u32)r->rflags,
         .gpr={r->rax,r->rcx,r->rdx,r->rbx,r->rsp+8,r->rbp,r->rsi,r->rdi,
               r->r8,r->r9,r->r10,r->r11,r->r12,r->r13,r->r14,r->r15}
     };
-    if (!kwin_vm_read(s->owner,&c->ip,r->rsp,8) ||
-        !kwin_vm_check(s->owner,c->ip,1,RX) || !kwin_enter_snapshot_fx(r,c->fx)) return false;
+    c->ip=pc;
+    if (!kwin_enter_snapshot_fx(r,c->fx)) return false;
     c->mxcsr=kd32(c->fx+24);
     return true;
 }
@@ -837,12 +916,11 @@ static bool backtrace_user(const struct kwin_ff_unwind *s,struct regs *r,const u
  * Firefox entry driver. Never treat a null/invalid return as an unhandled
  * exception. Worker and DLL entry points need their own validated roots.
  * entry_sp is the address of the return word pushed by the driver's CALL. */
-#define KU_MAIN_DRIVER UINT64_C(0x60012000)
 bool kwin_ff_unwind_boundary(struct kwin_ff_unwind *s,u64 pc,u64 entry_sp) {
     if (!s || !s->bound || !s->process || !s->owner || !s->active || s->terminal ||
-        s->leaf || s->duo || s->trio || s->event.awaiting || s->root_pc || s->root_sp ||
+        s->leaf || s->duo || s->trio || s->moz || s->event.awaiting || s->root_pc || s->root_sp ||
         !kwin_process_ready(s->process) || (entry_sp&15)!=8 || !stack(s,entry_sp,40) ||
-        pc<KU_MAIN_DRIVER+6 || pc>=KU_MAIN_DRIVER+4096 || lookup(s,pc).image ||
+        pc!=KU_MAIN_DRIVER+0x40 || lookup(s,pc).image ||
         !s->image[0].plan || s->image[0].base!=UINT64_C(0x140000000) ||
         s->image[0].plan->entry_rva!=0x3aeb0 ||
         !entry_edge(s->owner,pc,KU_MAIN_DRIVER+4096,s->image[0].base+0x3aeb0)) return false;
@@ -908,9 +986,9 @@ static bool approved_filter(const struct kwin_ff_unwind *s,u64 handler) {
  * https://learn.microsoft.com/en-us/windows/win32/debug/vectored-exception-handling
  * https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-setunhandledexceptionfilter */
 static bool registrations(struct kwin_ff_unwind *s,struct regs *r,const u64 *a) {
-    struct ku_ctx c;
+    u64 pc;
     u32 op=(u32)r->rax;
-    if (s->nvec>KU_VECTORS || !capture(s,r,&c) || !registration_site(s,c.ip,op)) return false;
+    if (s->nvec>KU_VECTORS || !caller_pc(s,r,&pc) || !registration_site(s,pc,op)) return false;
     if (op==KU_FILTER) {
         if (a[0] && !approved_filter(s,a[0])) return false;
         r->rax=s->filter;
@@ -1041,6 +1119,20 @@ static bool continuation(const struct kwin_ff_unwind *s,const struct match *src,
     return false;
 }
 static bool driver_return(const struct kwin_ff_unwind *s,u64 pc) {
+    if (s->exe && (pc==KU_MAIN_DRIVER+0x140 || pc==KU_MAIN_DRIVER+0x190)) {
+        const u32 i=pc==KU_MAIN_DRIVER+0x190;
+        return s->active && s->active(s->ctx,s->owner,KU_MAIN_BASE) &&
+            entry_edge(s->owner,pc,KU_MAIN_DRIVER+4104+8*i,KU_MAIN_BASE+(i?0x38120:0x34a80));
+    }
+    if (s->moz || s->exe) {
+        if (!s->active || pc<KU_QUAD_DRIVER+0x40 || pc>KU_QUAD_DRIVER+0x180 ||
+            (pc-KU_QUAD_DRIVER-0x40)%0x50) return false;
+        u32 i=(u32)(pc-KU_QUAD_DRIVER-0x40)/0x50;
+        const struct ku_module *m=s->image+(i>=3?1:i==2?2:3+i);
+        return m->plan && s->active(s->ctx,s->owner,m->base) &&
+            entry_edge(s->owner,pc,KU_QUAD_DRIVER+4096+8*i,
+                       m->base+(i==3?0x52090:m->plan->entry_rva));
+    }
     if (s->trio) {
         if (!s->active || (pc!=KU_TRIO_DRIVER+0x40 && pc!=KU_TRIO_DRIVER+0x90 &&
             pc!=KU_TRIO_DRIVER+0xe0)) return false;
@@ -1275,17 +1367,29 @@ static bool from_handler(const struct kwin_ff_unwind *s,const struct ku_ctx *c,
     struct ku_pointers loc={0};
     struct ku_ctx test=*c;
     bool actor=j->dispatch.handler==KFR_BASE+0x1a920;
-    if ((s->duo || s->trio) && j->dispatch.handler==KFP_BASE+0x4cab) {
+    if ((s->duo || s->trio || s->moz || s->exe) && j->dispatch.handler==KFP_BASE+0x4cab) {
         u64 dest=0;
         actor=s->active && s->active(s->ctx,s->owner,KFP_BASE) &&
             ro(s->owner,KFP_BASE+0x5098,8) &&
             kwin_vm_read(s->owner,&dest,KFP_BASE+0x5098,8) && dest==KFR_BASE+0x1a920;
     }
-    if (s->trio && j->dispatch.handler==KU_CPP_BASE+0x609aa) {
+    if ((s->trio || s->moz || s->exe) && j->dispatch.handler==KU_CPP_BASE+0x609aa) {
         u64 dest=0;
         actor=s->active && s->active(s->ctx,s->owner,KU_CPP_BASE) &&
             ro(s->owner,KU_CPP_BASE+0x63268,8) &&
             kwin_vm_read(s->owner,&dest,KU_CPP_BASE+0x63268,8) && dest==KFR_BASE+0x1a920;
+    }
+    if ((s->moz || s->exe) && j->dispatch.handler==KU_MOZ_BASE+0x92b60) {
+        u64 dest=0;
+        actor=s->active && s->active(s->ctx,s->owner,KU_MOZ_BASE) &&
+            ro(s->owner,KU_MOZ_BASE+0xaab50,8) &&
+            kwin_vm_read(s->owner,&dest,KU_MOZ_BASE+0xaab50,8) && dest==KFR_BASE+0x1a920;
+    }
+    if (s->exe && j->dispatch.handler==KU_MAIN_BASE+0x61f20) {
+        u64 dest=0;
+        actor=s->active && s->active(s->ctx,s->owner,KU_MAIN_BASE) &&
+            ro(s->owner,KU_MAIN_BASE+0x70208,8) &&
+            kwin_vm_read(s->owner,&dest,KU_MAIN_BASE+0x70208,8) && dest==KFR_BASE+0x1a920;
     }
     return actor && j->phase==KU_FRAME_PHASE && j->raising && j->awaiting && q.pointer && q.image==s->image+3 &&
         c->ip==q.image->base+0x1aa36 &&
@@ -1353,7 +1457,18 @@ bool kwin_ff_unwind_call(struct kwin_ff_unwind *s,struct kwin_process *p,struct 
     u64 args[12];
     if (!s || !s->bound || !p || p!=s->process || p->vm!=s->owner ||
         !kwin_process_ready(p) || !r || r->cs!=0x23 || !kwin_ff_unwind_op(r->rax) ||
-        s->terminal || p->active) return false;
+        s->terminal) return false;
+    if (p->active) {
+        /* Only the primary, actively executing, authenticated five-image
+         * profile may register this filter. No secondary stack/context
+         * operations or language-handler callbacks are enabled here.
+         * live_image also checks the actual CR3, user GS and relay. */
+        const struct kwin_thread_view *t=p->active;
+        if (r->rax!=KU_FILTER || s->event.awaiting || !s->ctx || !s->active ||
+            !s->image[0].plan || s->image[0].base!=KU_MAIN_BASE || p->image_base!=KU_MAIN_BASE ||
+            t->tid!=p->tid || t->teb!=p->layout.teb || t->stack_limit!=p->stack_limit ||
+            t->stack_top!=p->stack_top || !s->active(s->ctx,s->owner,KU_MAIN_BASE)) return false;
+    }
     if (r->rax==KU_RESUME && r->rip==KU_RETURN+sizeof return_code-2) return handler_return(s,r);
     u32 count=r->rax==KU_VIRTUAL?8u:r->rax==KU_UNWIND_EX?6u:4u;
     if (!kwin_invoke_args(p->vm,r,count,args)) return false;

@@ -633,9 +633,12 @@ u64 wm_next_wake(void) {
     }
     return t;
 }
+static bool wm_started;
+bool wm_initialized(void) { return wm_started; }
 void wm_init(void) {
     mouse_x = screen.w / 2; mouse_y = screen.h / 2;
     wm_wallpaper_reload();
+    wm_started = true;
 }
 
 /* ---- window menu, screenshots ---- */

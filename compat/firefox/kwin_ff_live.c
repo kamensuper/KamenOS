@@ -37,6 +37,19 @@ bool kwin_ff_live_map(kwin_vm *vm) {
 #include "kwin_ff_duo.h"
 #ifdef KWIN_FF_TRIO_ENABLED
 #include "kwin_ff_trio.h"
+#ifdef KWIN_FF_MOZ_ENABLED
+#include "kwin_ff_moz.h"
+#define KFL_MAIN UINT64_C(0x140000000)
+#define KFL_DRIVER UINT64_C(0x60012000)
+#endif
+static u32 runtime_limit(const struct kwin_ff_live *l) {
+#ifdef KWIN_FF_MOZ_ENABLED
+    if (l->moz) return l->exe?5:4;
+#else
+    (void)l;
+#endif
+    return 3;
+}
 #endif
 #if defined(KWIN_FF_DUO_WORKER) || defined(KWIN_FF_TRIO_ENABLED)
 #include "../threads/kwin_threads.h"
@@ -59,8 +72,8 @@ static bool same_owner(const struct kwin_ff_live *l,const kwin_vm *owner) {
         const struct kwin_process *p=l->process;
         const struct kwin_thread_view *v=p->active;
 #ifdef KWIN_FF_TRIO_ENABLED
-        if (!l->trio || !l->trio_active || l->trio_active>3 || !v ||
-            (v->tid!=p->tid && l->trio_active!=3) || !kwin_thread_is_running(l->duo_relay,p))
+        if (!l->trio || !l->trio_active || l->trio_active>runtime_limit(l) || !v ||
+            (v->tid!=p->tid && l->trio_active!=runtime_limit(l)) || !kwin_thread_is_running(l->duo_relay,p))
 #else
         if (!l->duo || l->duo_active!=2 || !v || !kwin_thread_is_running(l->duo_relay,p))
 #endif
@@ -87,6 +100,27 @@ static bool same_owner(const struct kwin_ff_live *l,const kwin_vm *owner) {
 #ifdef KWIN_FF_TRIO_ENABLED
     if (l->trio || l->trio_active) {
         const struct kwin_dll_registry *r=l->registry;
+#ifdef KWIN_FF_MOZ_ENABLED
+        if (l->moz) {
+            if (l->exe && (!r || r->count!=12 || r->modules[0].base!=KFL_MAIN ||
+                r->modules[0].image_size!=0x10a000 || r->modules[0].dependencies!=0x3c ||
+                r->modules[0].kind!=KWIN_DLL_MAIN || !r->modules[0].pinned ||
+                !r->modules[0].refs || !r->modules[0].plan || !r->modules[0].image ||
+                r->modules[0].entry_rva!=0x3aeb0)) return false;
+            return l->trio==&l->moz->trio && l->trio_active &&
+                l->trio_active<=runtime_limit(l) && l->duo_relay &&
+                !l->duo && !l->duo_active && !l->control && !l->leaf && !l->leaf_active && !l->order &&
+                !l->pid_target && l->trio->pair.first.owner==owner && kwin_ff_moz_complete(l->moz) &&
+                l->process->image_base==(l->exe?KFL_MAIN:KFM_DRIVER) && r && r->linked && !r->failed &&
+                r->count==(l->exe?12u:8u) && r->order_count==4 && r->order[0]==2 && r->order[1]==3 &&
+                r->order[2]==4 && r->order[3]==5 && r->modules[2].base==KFR_BASE &&
+                r->modules[3].base==KFP_BASE && r->modules[4].base==KFC_BASE &&
+                r->modules[5].base==KFM_BASE && !r->modules[2].dependencies &&
+                r->modules[3].dependencies==4 && r->modules[4].dependencies==12 &&
+                r->modules[5].dependencies==28 && r->modules[6].base==0x60014000 &&
+                r->modules[7].base==0x4e130000;
+        }
+#endif
         return l->trio && l->trio_active && l->trio_active<=3 && l->duo_relay &&
             !l->duo && !l->duo_active && !l->control && !l->leaf && !l->leaf_active && !l->order &&
             !l->pid_target && l->trio->pair.first.owner==owner && kwin_ff_trio_complete(l->trio) &&
@@ -131,8 +165,12 @@ bool kwin_ff_live_image(void *ctx,const kwin_vm *owner,u64 base) {
     const struct kwin_ff_live *l=ctx;
     if (!same_owner(l,owner) || l->control) return false;
 #ifdef KWIN_FF_TRIO_ENABLED
+#ifdef KWIN_FF_MOZ_ENABLED
+    if (l->moz && l->exe && base==KFL_MAIN) return l->trio_active==5;
+    if (l->moz && base==KFM_BASE) return l->trio_active>=4;
+#endif
     if (l->trio) return base==KFR_BASE || (l->trio_active>=2 && base==KFP_BASE) ||
-                                (l->trio_active==3 && base==KFC_BASE);
+                                (l->trio_active>=3 && base==KFC_BASE);
 #endif
     if (l->duo) return base==KFR_BASE || (l->duo_active==2 && base==KFP_BASE);
     if (l->leaf) return base==KFR_BASE;
@@ -294,7 +332,11 @@ bool kwin_ff_live_target(void *ctx,const kwin_vm *owner,u64 dest) {
 #ifdef KWIN_FF_TRIO_ENABLED
     if (l->trio && !(dest>=KFR_BASE && dest-KFR_BASE<KFR_SIZE) &&
         !(l->trio_active>=2 && dest>=KFP_BASE && dest-KFP_BASE<KFP_SIZE) &&
-        !(l->trio_active==3 && dest>=KFC_BASE && dest-KFC_BASE<KFC_SIZE)) return false;
+#ifdef KWIN_FF_MOZ_ENABLED
+        !(l->moz && l->exe && l->trio_active==5 && dest>=KFL_MAIN && dest-KFL_MAIN<0x10a000) &&
+        !(l->moz && l->trio_active>=4 && dest>=KFM_BASE && dest-KFM_BASE<KFM_SIZE) &&
+#endif
+        !(l->trio_active>=3 && dest>=KFC_BASE && dest-KFC_BASE<KFC_SIZE)) return false;
 #endif
     if (l->duo && !(dest>=KFR_BASE && dest-KFR_BASE<KFR_SIZE) &&
         !(l->duo_active==2 && dest>=KFP_BASE && dest-KFP_BASE<KFP_SIZE)) return false;
@@ -317,9 +359,10 @@ static bool callsite(const struct kwin_ff_live *l,u64 ret,u64 gate,bool check) {
         ret==label(check?kwin_ff_control_check:kwin_ff_control_dispatch);
 #ifdef KWIN_FF_TRIO_ENABLED
     if (l->trio) {
-        static const u32 at[3]={0x20148,0x5100,0x63638};
+        static const u32 at[5]={0x20148,0x5100,0x63638,0xa2458,0x6d9b0};
+        if (l->trio_active>runtime_limit(l)) return false;
         for (u32 j=0;j<l->trio_active;++j) {
-            const struct kwin_dll_module *m=l->registry->modules+2+j;
+            const struct kwin_dll_module *m=l->registry->modules+(j==4?0:j+2);
             if (ret<=m->base+6 || ret-m->base>=m->image_size) continue;
             return m->plan && slot==m->base+at[j]+(check?0:16) &&
                 kdrun(m->plan,(u32)(ret-6-m->base),KWIN_PE_R|KWIN_PE_X,KWIN_PE_W)>=7;
@@ -478,24 +521,33 @@ bool kwin_ff_live_control(const struct kwin_five_guard *g,u64 pid,
 }
 
 #ifdef KWIN_FF_TRIO_ENABLED
-/* A disjoint three-DLL application domain. A successfully inspected
- * five-image table is not an authorization to map or call the other two. */
-bool kwin_ff_live_trio(struct kwin_ff_live *l,const struct kwin_process *p,
-                       const struct kwin_five_guard *g,const struct kwin_ff_trio *tri,
-                       const struct kwin_dll_registry *r) {
+/* Two exact sealed profiles share the three runtime dependencies.
+ * Only the separate Mozilla profile may contain the additional DLL;
+ * neither profile may map Firefox.exe. */
+static bool bind_runtime(struct kwin_ff_live *l,const struct kwin_process *p,
+                  const struct kwin_five_guard *g,const struct kwin_ff_trio *tri,
+                  const struct kwin_dll_registry *r,bool moz,bool exe) {
+    const u64 driver=moz?UINT64_C(0x60010000):KFC_DRIVER;
+    const u64 main=exe?UINT64_C(0x140000000):driver;
+    if (exe && !moz) return false;
+#ifndef KWIN_FF_MOZ_ENABLED
+    if (moz) return false;
+#else
+    if (!l || l->moz || l->exe) return false;
+#endif
     if (!l || !p || !g || !tri || !r || l->process || l->guard || l->order || l->leaf ||
         l->registry || l->control || l->leaf_active || l->teb || l->cr3 || l->pid_target ||
         l->duo || l->duo_active || l->duo_relay || l->trio || l->trio_active || !g->indexed ||
         !g->seeded || !g->pair.indexed || !g->pair.seeded || !kwin_process_ready(p) ||
-        p->active || p->image_base!=KFC_DRIVER || tri->pair.first.owner!=p->vm ||
-        !kwin_ff_trio_complete(tri) || !r->linked || r->failed || r->count!=5 ||
-        r->order_count!=3 || !r->builtin || !r->route || r->ctx ||
-        r->modules[0].base!=KFC_DRIVER || r->modules[0].kind!=KWIN_DLL_MAIN ||
+        p->active || p->image_base!=main || tri->pair.first.owner!=p->vm ||
+        !kwin_ff_trio_complete(tri) || !r->linked || r->failed || r->count!=(exe?12u:moz?8u:5u) ||
+        r->order_count!=(moz?4u:3u) || !r->builtin || !r->route || r->ctx ||
+        r->modules[0].base!=main || r->modules[0].kind!=KWIN_DLL_MAIN ||
         r->modules[1].kind!=KWIN_DLL_BUILTIN || r->modules[1].base!=KWIN_THUNK_VA ||
-        r->modules[0].image_size!=8192 || r->modules[1].image_size!=8192) return false;
+        r->modules[0].image_size!=(exe?0x10a000u:8192u) || r->modules[1].image_size!=8192) return false;
     const kwin_vm *vm=p->vm;
     u8 stub[sizeof dispatch_gate];
-    if (!access(vm,KFC_DRIVER,4096,RX) || !access(vm,KFC_DRIVER+4096,24,RO) ||
+    if (!access(vm,driver,4096,RX) || !access(vm,driver+4096,moz?40:24,RO) ||
         !access(vm,KFF_CHECK_VA,4096,RX) ||
         !kwin_vm_read(vm,stub,KFF_CHECK_VA,sizeof check_gate) ||
         memcmp(stub,check_gate,sizeof check_gate) ||
@@ -523,7 +575,7 @@ bool kwin_ff_live_trio(struct kwin_ff_live *l,const struct kwin_process *p,
             !access(vm,base+entry,1,RX) ||
             !kwin_vm_read(vm,&check,base+offset+span,8) || check!=KFF_CHECK_VA ||
             !kwin_vm_read(vm,&dispatch,base+offset+span+16,8) || dispatch!=KFF_DISPATCH_VA ||
-            !kwin_vm_read(vm,&dllmain,KFC_DRIVER+4096+8*j,8) || dllmain!=base+entry) return false;
+            !kwin_vm_read(vm,&dllmain,driver+4096+8*j,8) || dllmain!=base+entry) return false;
         const u32 *off=j==2?tri->offsets:(j?tri->pair.offsets:tri->pair.first.offsets);
         const u64 *address=j==2?tri->addresses:(j?tri->pair.addresses:tri->pair.first.addresses);
         for (u32 i=0;i<specs[j].count;++i) {
@@ -541,7 +593,7 @@ bool kwin_ff_live_trio(struct kwin_ff_live *l,const struct kwin_process *p,
                 return false;
         }
     }
-    for (u32 j=0;j<2;++j) {
+    for (u32 j=0;j<(exe?0u:moz?1u:2u);++j) {
         u64 base=g->pair.config[j].base;
         struct kwin_vm_view v;
         if (!kwin_vm_query(vm,base,&v) || v.allocation || v.access ||
@@ -551,4 +603,147 @@ bool kwin_ff_live_trio(struct kwin_ff_live *l,const struct kwin_process *p,
                               .teb=p->layout.teb,.trio=tri,.registry=r};
     return true;
 }
+bool kwin_ff_live_trio(struct kwin_ff_live *l,const struct kwin_process *p,
+                       const struct kwin_five_guard *g,const struct kwin_ff_trio *tri,
+                       const struct kwin_dll_registry *r) {
+    return bind_runtime(l,p,g,tri,r,false,false);
+}
+#ifdef KWIN_FF_MOZ_ENABLED
+/* For mozglue the CFG slots do not immediately follow the IAT.
+ * Four entries point at specific MSVCP BSS objects, never at code. */
+static bool moz_addresses(const struct kwin_ff_moz *moz,const kwin_vm *vm) {
+    u32 external=0,local=0,data=0;
+    for (u32 i=0;i<KFM_COUNT;++i) {
+        const u32 off=moz->offsets[i];
+        u64 ptr;
+        if ((off&7) || off<0xaa578 || off>0xaae30 || (i && moz->offsets[i-1]>=off) ||
+            !kwin_vm_read(vm,&ptr,KFM_BASE+off,8) || ptr!=moz->addresses[i]) return false;
+        if (off==0xaaa30 || off==0xaaa48 || off==0xaaaa0 || off==0xaaaa8) {
+            const u32 rva=off==0xaaa30?0x94608:off==0xaaa48?0x94670:off==0xaaaa0?0x94130:0x94620;
+            if (ptr!=KFC_BASE+rva || !access(vm,ptr,off==0xaaa30?4:8,KWIN_VM_R|KWIN_VM_W))
+                return false;
+            ++data;
+        } else if ((off>=0xaa9d8 && off<0xaab08) || (off>=0xaab50 && off<0xaaba0) || off==0xaaba8) {
+            const u64 base=off<0xaab08?KFC_BASE:off<0xaaba0?KFR_BASE:KFP_BASE;
+            const u32 size=off<0xaab08?KFC_SIZE:off<0xaaba0?KFR_SIZE:KFP_SIZE;
+            if (ptr<base || ptr-base>=size || !access(vm,ptr,1,RX)) return false;
+            ++local;
+        } else {
+            if (ptr<KWIN_THUNK_VA || ptr-KWIN_THUNK_VA>=KWIN_THUNK_BYTES ||
+                (ptr-KWIN_THUNK_VA)%KWIN_THUNK_LEN || !access(vm,ptr,KWIN_THUNK_LEN,RX) ||
+                !kwin_ff_moz_permits(moz,KWIN_OP_LOW+(ptr-KWIN_THUNK_VA)/KWIN_THUNK_LEN))
+                return false;
+            ++external;
+        }
+    }
+    return external==186 && local==45 && data==4;
+}
+static bool bind_moz(struct kwin_ff_live *l,const struct kwin_process *p,
+                       const struct kwin_five_guard *g,const struct kwin_ff_moz *moz,
+                       const struct kwin_dll_registry *r,bool exe) {
+    if (!moz || !kwin_ff_moz_complete(moz) || !r || !p || !p->vm || !g ||
+        r->count!=(exe?12u:8u) || r->order_count!=4 || r->order[3]!=5 || !g->pair.seeded) return false;
+    const struct kwin_dll_module *m=r->modules+5;
+    const struct kwin_lcfg *cfg=&g->pair.config[1];
+    const kwin_vm *vm=p->vm;
+    u64 check=0,dispatch=0,tls=0,dllmain=0;
+    if (m->kind!=KWIN_DLL_PRIVATE || m->base!=KFM_BASE || !m->image || !m->plan ||
+        !m->pinned || m->refs!=1 || m->dependencies!=28 || m->image_size!=KFM_SIZE ||
+        m->entry_rva!=0x53640 || cfg->base!=KFM_BASE || cfg->gfids_count!=553 ||
+        cfg->guard_flags!=0x500 || cfg->cookie_rva!=0xae040 ||
+        !access(vm,KFM_BASE+0xaa578,0x8c0,RO) || !access(vm,KFM_BASE+0xa2458,24,RO) ||
+        !access(vm,KFM_BASE+0x53640,1,RX) || !access(vm,KFM_BASE+0x52090,1,RX) ||
+        !kwin_vm_read(vm,&check,KFM_BASE+0xa2458,8) || check!=KFF_CHECK_VA ||
+        !kwin_vm_read(vm,&dispatch,KFM_BASE+0xa2468,8) || dispatch!=KFF_DISPATCH_VA ||
+        !kwin_vm_read(vm,&tls,KFM_DRIVER+4096+24,8) || tls!=KFM_BASE+0x52090 ||
+        !kwin_vm_read(vm,&dllmain,KFM_DRIVER+4096+32,8) || dllmain!=KFM_BASE+0x53640 ||
+        kwin_five_classify(g,tls)!=KWIN_FIVE_CANDIDATE ||
+        kwin_five_classify(g,dllmain)!=KWIN_FIVE_CANDIDATE || !moz_addresses(moz,vm) ||
+        !bind_runtime(l,p,g,&moz->trio,r,true,exe)) return false;
+    l->moz=moz;
+    l->exe=exe;
+    return true;
+}
+bool kwin_ff_live_moz(struct kwin_ff_live *l,const struct kwin_process *p,
+                       const struct kwin_five_guard *g,const struct kwin_ff_moz *moz,
+                       const struct kwin_dll_registry *r) {
+    return bind_moz(l,p,g,moz,r,false);
+}
+/* Check the actual, sealed IAT independently of the typed transaction.
+ * Exactly 86 genuine private RX exports, two named data locations and
+ * 236 immutable OS bridges. A static binding never grants indirect CFG
+ * authority (including suppressed targets); delay slots remain separate. */
+static bool exe_addresses(const kwin_vm *vm,const u32 off[324],const u64 addr[324]) {
+    u32 code=0,data=0,service=0;
+    for (u32 j=0;j<324;++j) {
+        const u32 at=off[j];
+        u64 ptr;
+        if ((at&7) || at<0x6f9d8 || at>=0x70490 || (j && off[j-1]>=at) ||
+            !kwin_vm_read(vm,&ptr,KFL_MAIN+at,8) || ptr!=addr[j]) return false;
+        if (at==0x6fb18 || at==0x6fd58) {
+            if (ptr!=(at==0x6fb18?KFM_BASE+0xb138c:KFC_BASE+0x94670) ||
+                !access(vm,ptr,at==0x6fb18?4:8,KWIN_VM_R|KWIN_VM_W)) return false;
+            ++data;
+            continue;
+        }
+        u64 base=0;
+        u32 bytes=0;
+        if (at<=0x6fb78) { base=KFM_BASE; bytes=KFM_SIZE; }
+        else if (at>=0x6fd08 && at<=0x6fdd0) { base=KFC_BASE; bytes=KFC_SIZE; }
+        else if (at>=0x70200 && at<=0x70238) { base=KFR_BASE; bytes=KFR_SIZE; }
+        else if (at==0x70248) { base=KFP_BASE; bytes=KFP_SIZE; }
+        if (base) {
+            if (ptr<base || ptr-base>=bytes || !access(vm,ptr,1,RX)) return false;
+            ++code;
+        } else {
+            if (ptr<KWIN_THUNK_VA || ptr-KWIN_THUNK_VA>=KWIN_THUNK_BYTES ||
+                (ptr-KWIN_THUNK_VA)%KWIN_THUNK_LEN || !access(vm,ptr,KWIN_THUNK_LEN,RX)) return false;
+            u32 op=KWIN_OP_LOW+(ptr-KWIN_THUNK_VA)/KWIN_THUNK_LEN;
+            const u8 expected[KWIN_THUNK_LEN]={0xb8,(u8)op,(u8)(op>>8),0,0,0xcd,0x80,0xc3};
+            u8 actual[sizeof expected];
+            if (op>=KWIN_OP_END || kwin_invoke_address(op)!=ptr ||
+                !kwin_vm_read(vm,actual,ptr,sizeof actual) ||
+                memcmp(actual,expected,sizeof actual)) return false;
+            ++service;
+        }
+    }
+    return code==86 && data==2 && service==236;
+}
+bool kwin_ff_live_exe(struct kwin_ff_live *l,const struct kwin_process *p,
+                       const struct kwin_five_guard *g,const struct kwin_ff_moz *moz,
+                       const struct kwin_dll_registry *r,const u32 offsets[324],
+                       const u64 addresses[324]) {
+    if (!l || !p || !p->vm || !g || !g->indexed || !g->seeded || !g->pair.seeded ||
+        !r || !r->linked || r->failed || r->count!=12 || !offsets || !addresses ||
+        !moz || !kwin_ff_moz_complete(moz) || !kwin_process_ready(p) || p->active) return false;
+    const struct kwin_dll_module *m=r->modules;
+    const struct kwin_lcfg *cfg=g->pair.config;
+    const kwin_vm *vm=p->vm;
+    u64 check=0,dispatch=0;
+    if (m->kind!=KWIN_DLL_MAIN || m->base!=KFL_MAIN || !m->image || !m->plan ||
+        !m->pinned || !m->refs || m->dependencies!=0x3c || m->image_size!=0x10a000 ||
+        m->entry_rva!=0x3aeb0 || m->plan->entry_rva!=m->entry_rva ||
+        m->plan->iat_rva!=0x6f9d8 || m->plan->iat_size!=0xab8 ||
+        cfg->base!=KFL_MAIN || cfg->gfids_count!=303 || cfg->taken_iat_count!=1 ||
+        cfg->guard_flags!=0x500 || cfg->cookie_rva!=0x75040 ||
+        !access(vm,KFL_MAIN+0x6f9d8,0xab8,RO) || !access(vm,KFL_MAIN+0x6d9b0,24,RO) ||
+        !kwin_vm_read(vm,&check,KFL_MAIN+0x6d9b0,8) || check!=KFF_CHECK_VA ||
+        !kwin_vm_read(vm,&dispatch,KFL_MAIN+0x6d9c0,8) || dispatch!=KFF_DISPATCH_VA ||
+        !access(vm,KFL_DRIVER,4096,RX) || !access(vm,KFL_DRIVER+4096,24,RO) ||
+        !exe_addresses(vm,offsets,addresses)) return false;
+    static const u32 target[3]={0x3aeb0,0x34a80,0x38120};
+    for (u32 j=0;j<3;++j) {
+        u64 ptr=0;
+        if (!kwin_vm_read(vm,&ptr,KFL_DRIVER+4096+8*j,8) || ptr!=KFL_MAIN+target[j] ||
+            kwin_five_classify(g,ptr)!=KWIN_FIVE_CANDIDATE || !access(vm,ptr,1,RX)) return false;
+    }
+    static const u32 builtins[6]={0x60014000,0x4e130000,0x4e134000,0x4e135000,0x4e136000,0x4e137000};
+    for (u32 j=0;j<6;++j) {
+        const struct kwin_dll_module *b=r->modules+6+j;
+        if (b->kind!=KWIN_DLL_BUILTIN || b->base!=builtins[j] || b->image_size!=4096 ||
+            !access(vm,b->base,4096,RO)) return false;
+    }
+    return bind_moz(l,p,g,moz,r,true);
+}
+#endif
 #endif

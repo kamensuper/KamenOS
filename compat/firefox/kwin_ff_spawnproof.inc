@@ -25,6 +25,7 @@ kwin_ff_w_start:
     cmpl $2003,56(%rsp)
     jne .Lfail_main
     movq %rbx,%rcx
+    call .Lread_ctx
     gate 0x2ed,resume
     cmpl $1,%eax
     jne .Lfail_main
@@ -70,4 +71,35 @@ kwin_ff_w_entry:
     movl $0x40027124,%ecx
     gate 0x2df,end
 .Lfail_worker:
+    ud2
+
+.org kwin_ff_duo_driver+0x300,0xcc
+.Lread_ctx:
+    /* Win64 home + aligned 1232-byte CONTEXT + 8-byte pad. Query
+       before ResumeThread, using the flags observed in MOZGLUE. */
+    subq $0x4f8,%rsp
+    leaq 32(%rsp),%rdx
+    movl $0x10000b,48(%rdx)
+    gate 0x32d,context
+    cmpl $1,%eax
+    jne .Lbad_ctx
+    leaq 32(%rsp),%rdx
+    cmpl $0x10000b,48(%rdx)
+    jne .Lbad_ctx
+    cmpl $0x1f80,52(%rdx)
+    jne .Lbad_ctx
+    cmpw $0x23,56(%rdx)
+    jne .Lbad_ctx
+    cmpw $0x1b,66(%rdx)
+    jne .Lbad_ctx
+    cmpl $0x202,68(%rdx)
+    jne .Lbad_ctx
+    cmpq $0x6effffd8,152(%rdx)
+    jne .Lbad_ctx
+    cmpq $0x4e230000,248(%rdx)
+    jne .Lbad_ctx
+    movq %rbx,%rcx
+    addq $0x4f8,%rsp
+    ret
+.Lbad_ctx:
     ud2

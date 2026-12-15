@@ -190,7 +190,7 @@ TOKEN_ROUTES = {
 
 
 POLICY_ROUTES = {
-    'kernel32.dll': 'GetProcessMitigationPolicy SetProcessMitigationPolicy HeapSetInformation',
+    'kernel32.dll': 'GetProcessMitigationPolicy SetProcessMitigationPolicy HeapSetInformation SetThreadInformation',
 }
 
 

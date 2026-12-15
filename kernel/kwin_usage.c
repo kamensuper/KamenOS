@@ -32,7 +32,7 @@ u64 kwin_usage_import(const struct kwin_usage *s,const char *dll,const char *nam
     return kwin_invoke_address(KUS_GetProcessTimes);
 }
 bool kwin_usage_admits(const struct kwin_usage *s,u64 cr3_pa,u64 teb) {
-    return s && s->owner && !s->fault && s->phase==KUS_STOPPED && cr3_pa &&
+    return s && s->owner && !s->scheduled && !s->fault && s->phase==KUS_STOPPED && cr3_pa &&
         kwin_vm_cr3(s->owner)==cr3_pa && teb && (!s->teb || s->teb==teb) &&
         kwin_vm_check(s->owner,teb,0x68,KWIN_VM_R|KWIN_VM_W);
 }
@@ -59,7 +59,8 @@ static bool error(struct kwin_process *p,struct regs *r,u32 reason) {
 bool kwin_usage_call(struct kwin_usage *s,struct kwin_process *p,struct regs *r,u32 access_error) {
     u64 a[12];
     if (!s || !s->owner || s->fault || s->phase!=KUS_KERNEL ||
-        !p || p->active || p->vm!=s->owner || !kwin_process_ready(p) ||
+        !p || p->vm!=s->owner || !kwin_process_ready(p) ||
+        (s->scheduled ? (s->scheduled!=p || !p->active) : p->active!=NULL) ||
         s->teb!=p->layout.teb || !r || (r->cs&3)!=3 || !kwin_usage_op(r->rax) ||
         !kwin_enter_usage_current(r,s) || !kwin_invoke_args(p->vm,r,5,a)) return false;
     if (access_error) return error(p,r,access_error);

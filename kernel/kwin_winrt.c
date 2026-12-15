@@ -6,6 +6,7 @@
  * https://learn.microsoft.com/windows/win32/api/roapi/nf-roapi-rogetactivationfactory
  * https://learn.microsoft.com/windows/win32/api/combaseapi/nf-combaseapi-coinitializeex */
 #include "kwin_winrt.h"
+#include "kwin_primary.h"
 #define E_POINTER           0x80004003u
 #define E_INVALIDARG        0x80070057u
 #define E_OUTOFMEMORY       0x8007000eu
@@ -141,7 +142,7 @@ static u32 apartment(struct kwin_winrt *s,const struct kwin_process *p,u64 reser
 }
 bool kwin_winrt_call(struct kwin_winrt *s,struct kwin_process *p,struct regs *r) {
     if (!s || !s->owner || !p || p->vm!=s->owner || !kwin_process_ready(p) ||
-        p->active || (s->count && (s->process!=p || s->tid!=p->tid)) ||
+        !kwin_primary_lane(p,r) || (s->count && (s->process!=p || s->tid!=p->tid)) ||
         !r || (r->cs&3)!=3) return false;
     const struct entry *e=method(r->rax);
     u64 a[12];

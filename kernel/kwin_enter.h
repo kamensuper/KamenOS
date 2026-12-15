@@ -17,14 +17,17 @@ typedef bool (*kwin_schedule_fn)(void *ctx, struct regs *r, u8 *fx, struct kwin_
  * fault must immediately switch to a different sealed address space. */
 typedef bool (*kwin_child_fault_fn)(void *ctx, const struct regs *r, u64 address);
 struct kwin_usage;
+struct kwin_process;
 struct kwin_enter_options {
     kwin_service_fn service;
     u64 teb;
     u32 tick_limit, call_limit;
     kwin_schedule_fn schedule;
     kwin_child_fault_fn child_fault;
-    /* Optional supervisor accounting, never used with a scheduler. */
+    /* Scheduled usage requires explicit single-process ownership. Never
+     * valid for child recovery or switching between VMs. */
     struct kwin_usage *usage;
+    const struct kwin_process *usage_process;
 };
 typedef struct {
     u64 marker, exit_code, vector, error, rip, cr2, cs, calls;

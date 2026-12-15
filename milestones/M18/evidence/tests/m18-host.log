@@ -1,0 +1,67 @@
+firefox.exe: OK
+mozglue.dll: OK
+msvcp140.dll: OK
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+firefox.exe: 13 exact service sites of 324; IAT untouched
+mozglue.dll: 10 exact service sites of 235; IAT untouched
+msvcp140.dll: 10 exact service sites of 185; IAT untouched
+vcruntime140.dll: 2 exact service sites of 35; IAT untouched
+vcruntime140_1.dll: 2 exact service sites of 27; IAT untouched
+6 authentic initializer tables, 67 guarded frame destinations validated; PE instructions executed: 0
+6 authentic initializer tables, 67 guarded frame destinations validated; PE instructions executed: 0
+CRT init: 4161 checks, 15 exact imports plus private continuation, no leaked VM resources
+firefox.exe: 13 exact service sites of 324; IAT untouched
+mozglue.dll: 10 exact service sites of 235; IAT untouched
+msvcp140.dll: 10 exact service sites of 185; IAT untouched
+vcruntime140.dll: 2 exact service sites of 35; IAT untouched
+vcruntime140_1.dll: 2 exact service sites of 27; IAT untouched
+6 authentic initializer tables, 67 guarded frame destinations validated; PE instructions executed: 0
+6 authentic initializer tables, 67 guarded frame destinations validated; PE instructions executed: 0
+CRT init: 4161 checks, 15 exact imports plus private continuation, no leaked VM resources
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+msvcp140.dll: OK
+Trio ABI: 953564 checks, 1351 DIR64, 224/224 typed fixture slots, 23 direct tails; data-only, no DLL execution.
+Trio ABI: 953564 checks, 1351 DIR64, 224/224 typed fixture slots, 23 direct tails; data-only, no DLL execution.
+firefox.exe: OK
+mozglue.dll: OK
+msvcp140.dll: OK
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+firefox unwind: 63234 checks, 3954 static rows, 412 chains, 682 handlers, 1 leaf table, no PE execution
+firefox unwind: 63234 checks, 3954 static rows, 412 chains, 682 handlers, 1 leaf table, no PE execution
+IRQ one-shot CFG witness: 13264 checks, 6 boundaries, every register byte and ownership validated
+IRQ one-shot CFG witness: 13264 checks, 6 boundaries, every register byte and ownership validated
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+msvcp140.dll: OK
+mozglue.dll: OK
+Mozilla ABI: 1699582 checks, 644 fixed DIR64, 186/186 fixture descriptors, 45 code + 4 BSS, 71 references, 27 unmodified delay entries. No DLL execution.
+Mozilla ABI: 1699582 checks, 644 fixed DIR64, 186/186 fixture descriptors, 45 code + 4 BSS, 71 references, 27 unmodified delay entries. No DLL execution.
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+msvcp140.dll: OK
+mozglue.dll: OK
+firefox.exe: OK
+Firefox ABI: 2863314 checks, 561 fixed DIR64, 236/236 fixture rows, 86 code + 2 BSS, 383 references, 78 unmodified delay entries. No PE execution.
+Firefox ABI: 2863314 checks, 561 fixed DIR64, 236/236 fixture rows, 86 code + 2 BSS, 383 references, 78 unmodified delay entries. No PE execution.
+firefox.exe: OK
+mozglue.dll: OK
+msvcp140.dll: OK
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+EXE known folders: 2523 checks, 3 profile roots, real Win64 allocator and volume, 0 PE entries.
+EXE known folders: 2523 checks, 3 profile roots, real Win64 allocator and volume, 0 PE entries.
+EXE private registry: 2803 checks, real token SID, uncached HKCU, read-only HKU alias, independent deletion and quota recovery. Host-only ABI.
+EXE private registry: 2803 checks, real token SID, uncached HKCU, read-only HKU alias, independent deletion and quota recovery. Host-only ABI.
+firefox.exe: OK
+mozglue.dll: OK
+msvcp140.dll: OK
+vcruntime140.dll: OK
+vcruntime140_1.dll: OK
+EXE + Mozilla: 2120 checks, 105 delay sites, 30 supported, 75 unresolved, 24 backend calls. Host-only ABI fixture; no PE instructions executed.
+EXE + Mozilla: 2120 checks, 105 delay sites, 30 supported, 75 unresolved, 24 backend calls. Host-only ABI fixture; no PE instructions executed.
+Threads: PASS 3337 (10/806 conditional slots, real VM, TLS, FLS and scheduler; host frames)
+Pool PASS: 4872 checks, 13/806 direct sites, 36 relay switches, 3 drains
+Isolated child: PASS 5179 (1/806 conditional slot; two VMs, no PE execution)

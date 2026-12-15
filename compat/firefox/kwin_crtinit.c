@@ -475,3 +475,23 @@ u64 kwin_crtinit_tail_onexit(const struct kwin_crtinit *s,const struct kwin_proc
         return 0;
     return f->callback;
 }
+
+u64 kwin_crtinit_tail_initializer(const struct kwin_crtinit *s,const struct kwin_process *p,
+                                  const struct regs *r) {
+    if (!p || !s || !r || !p->vm || p->vm!=s->owner || !kwin_process_ready(p) ||
+        !kwin_crtinit_pending(s) || s->bank->depth>KWIN_CRTINIT_DEPTH ||
+        s->bank->terminated || s->bank->reason || r->cs!=0x23 || r->ss!=0x1b ||
+        r->vec!=0x80 || r->err || (r->rflags&0x202)!=0x202 || (r->rflags&0x67500) ||
+        !bridge(s->owner)) return 0;
+    const struct invocation *f=s->bank->stack+s->bank->depth-1;
+    u64 back=0,entry=0;
+    if ((f->op!=KINIT__initterm && f->op!=KINIT__initterm_e) || f->slot || f->done ||
+        !f->steps || f->first<8 || f->first>f->end || !thread(f,p) ||
+        !saved(f,r) || !back_ok(s->owner,f) || f->rsp<limit(p)+48 ||
+        r->rsp!=f->rsp-48 || !kwin_vm_check(p->vm,r->rsp,88,RW) ||
+        !kwin_vm_read(p->vm,&back,r->rsp,8) || back!=BASE ||
+        !span(s->owner,f->first-8,8,KWIN_VM_R) ||
+        !kwin_vm_read(p->vm,&entry,f->first-8,8) || entry!=f->callback ||
+        !target(s,f->callback)) return 0;
+    return f->callback;
+}

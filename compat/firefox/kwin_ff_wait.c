@@ -155,9 +155,9 @@ static bool probe(void *source,u64 cookie,bool *ready,u32 *error) {
     *error=kwin_ffh_sync_access(w->handles,(u32)cookie,SYNCHRONIZE,0,&o);
     if (*error) return true;
     if (o->type==KFFH_PROCESS || o->type==KFFH_JOB) {
-        /* Only the current process can be assigned. Its exit never returns
-         * to a waiter in this VM; no signaled host or child process exists. */
-        *ready=false;
+        /* Only an admitted, retired guest child has a manual process
+         * signal. Self and current-job exits cannot return to this VM. */
+        *ready=o->type==KFFH_PROCESS && o->manual && o->signaled;
     } else if (o->type==KFFH_MUTEX) {
         u32 tid=(u32)(cookie>>32);
         if (!tid || o->count==UINT32_MAX) return false;

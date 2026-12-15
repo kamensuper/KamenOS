@@ -76,7 +76,7 @@ struct kwin_ff_unwind {
     struct ku_vector vectors[KU_VECTORS];
     u64 filter,root_pc,root_sp;
     u32 status,nvec,serial;
-    bool bound,leaf,duo,trio,terminal;
+    bool bound,leaf,duo,trio,moz,exe,terminal;
 };
 bool kwin_ff_unwind_open(struct kwin_ff_unwind *s,kwin_vm *vm);
 /* Only for an admitted, sealed process. The trusted callback must verify
@@ -102,4 +102,11 @@ bool kwin_ff_unwind_call(struct kwin_ff_unwind *s,struct kwin_process *p,struct 
 bool kwin_ff_unwind_bind_duo(struct kwin_ff_unwind *s,struct kwin_process *p,
                             const struct kwin_dll_registry *r,const struct kwin_five_guard *g);
 bool kwin_ff_unwind_bind_trio(struct kwin_ff_unwind *s,struct kwin_process *p,
+                             const struct kwin_dll_registry *r,const struct kwin_five_guard *g);
+bool kwin_ff_unwind_bind_moz(struct kwin_ff_unwind *s,struct kwin_process *p,
+                             const struct kwin_dll_registry *r,const struct kwin_five_guard *g);
+
+/* Separate live five-image registration only after authenticated normal
+ * binding, private staging and sealing. No first instruction is performed. */
+bool kwin_ff_unwind_bind_exe(struct kwin_ff_unwind *s,struct kwin_process *p,
                              const struct kwin_dll_registry *r,const struct kwin_five_guard *g);

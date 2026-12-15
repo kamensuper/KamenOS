@@ -136,7 +136,7 @@ FLAGS=re.compile(r'\bRFL=([0-9a-fA-F]+) ')
 RECORD=re.compile(r'(?m)(?=^RAX=)')
 MARKER=f'----------------\nIN: \n0x{DRIVER:x}:'.encode()
 
-def records(text,pes,allow):
+def records(text,pes,allow,additional_entries=()):
     """Validate all translated bytes, including wrapped instruction lines.
 
     TCG records before a TB executes. An IRQ can re-log an unchanged frame
@@ -166,7 +166,7 @@ def records(text,pes,allow):
                 rf=clean==previous and samples[-1]==item
             if rf:
                 resumed+=1
-            elif pc not in ENTRIES and state==previous and samples[-1]==item:
+            elif pc not in ENTRIES and pc not in additional_entries and state==previous and samples[-1]==item:
                 identical+=1
             else:
                 samples.append(item)
@@ -371,7 +371,13 @@ def cpp_callbacks(samples,attach,transaction):
     # aggregate counts would miss. It supplements (not replaces) signed PE
     # bytes, profile scoping, return checks, callback tables and ABI validation.
     signature=sha(b''.join(struct.pack('<Q',v) for v in pcs))
-    require(signature==CPP_ORDER[attach],'wrong signed path: '+signature)
+    # The quad uses the exact same three runtime drivers at a different
+    # page. The full signatures bind those four changed user-mode PCs too.
+    order=CPP_ORDER
+    if pcs[0]==0x600100a0+(0 if attach else 16):
+        order={True:'e22f5aae8928b7b3ea15488df2dee37edb6fbba9bc0e328148231ab8bf578236',
+               False:'a7fe5cf662ee1d69c152442f10bc4178a3093d8cb5244ecbb7ddf8e6b4b1f800'}
+    require(signature==order[attach],'wrong signed path: '+signature)
     require((allocated,freed,tail_free,len(locks),len(heap))==
             ((42,7,0,8,35) if attach else (0,35,12,0,0)),
             'owned resources did not close in the expected phase')

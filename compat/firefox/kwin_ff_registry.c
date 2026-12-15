@@ -35,6 +35,10 @@ struct kfr_store {
     struct value value[VALUES];
     struct handle handle[HANDLES];
     u32 keys,values,serial,bytes;
+#ifdef KWIN_FF_REGISTRY_LATE_ENABLED
+    struct handle current;  /* Internal HKCU association, not a closable guest handle. */
+    bool uncached;
+#endif
     /* Per-call staging, accessed only by the serialized owner. */
     u16 name[PATH+1];
 };
@@ -75,8 +79,30 @@ static struct handle *slot(struct kfr_store *s,u64 id) {
         if (s->handle[i].token==id) return s->handle+i;
     return NULL;
 }
+#ifdef KWIN_FF_REGISTRY_LATE_ENABLED
+/* One loaded hive, exactly kwin_ff_token.c:principal(). Only the private
+ * guest identity is accepted. No impersonation or machine registry exists. */
+static const u16 current_sid[]=u"S-1-5-21-1264676197-1850692353-1-1001";
+static u32 current_key(struct kfr_store *s,u32 *key,u32 *rights) {
+    if (!s->uncached && s->current.token==ROOT+HKCU) {
+        *key=s->current.key;
+        *rights=s->current.rights;
+        return 0;
+    }
+    const struct key *hive=s->key+HKCU;
+    if (hive->parent!=HKU || hive->name.length!=ARRAY_LEN(current_sid)-1 ||
+        memcmp(hive->name.units,current_sid,sizeof current_sid-2)) return BAD_KEY;
+    *key=HKCU;
+    *rights=ALL_RIGHTS;
+    if (!s->uncached) s->current=(struct handle){ROOT+HKCU,*key,*rights};
+    return 0;
+}
+#endif
 static u32 lookup_handle(struct kfr_store *s,u64 h,u32 *key,u32 *rights) {
     if (predefined(h)) {
+#ifdef KWIN_FF_REGISTRY_LATE_ENABLED
+        if (h==ROOT+HKCU) return current_key(s,key,rights);
+#endif
         *key=(u32)(h-ROOT);
         *rights=*key==HKCU?ALL_RIGHTS:READ_RIGHTS;
         return 0;
@@ -144,6 +170,15 @@ static u32 walk(struct kfr_store *s,const kwin_vm *vm,u64 at,u32 *key,
         if (!n) return BAD_NAME;
         if (n>SEGMENT || s->key[*key].depth>=DEPTH) return RANGE;
         const u16 *part=s->name+start;
+#ifdef KWIN_FF_REGISTRY_LATE_ENABLED
+        /* The HKU path retains the parent's read-only access mask. Only
+         * HKCU and handles with explicit SET access permit value changes. */
+        if (*key==HKU && equal_name(&s->key[HKCU].name,part,n)) {
+            *key=HKCU;
+            ++pos;
+            continue;
+        }
+#endif
         u32 i=ROOTS;
         for (;i<limit;i++) {
             if (s->key[i].parent==*key && equal_name(&s->key[i].name,part,n)) break;
@@ -184,7 +219,7 @@ static u32 open_key(struct kfr_store *s,kwin_vm *vm,const u64 *a,bool create) {
     status=walk(s,vm,sub,&key,create,!!(rights&CREATE),&limit);
     if (status) return status;
     if (want&~rights) return DENIED;
-    if (!create && predefined(parent) && key<ROOTS)
+    if (!create && predefined(parent) && key==parent-ROOT)
         return kwin_vm_write(vm,out,&parent,8)?0:ACCESS;
     struct handle *e=slot(s,0);
     if (!e || s->serial>=0x3fffff) return MEMORY;
@@ -363,6 +398,18 @@ static u32 query(struct kfr_store *s,struct kwin_process *p,const struct kwin_pr
     }
     return status;
 }
+static bool acquire(struct kwin_ff_registry *s) {
+    if (s->store) return true;
+    s->store=kmalloc_try(sizeof *s->store);
+    if (!s->store) return false;
+    memset(s->store,0,sizeof *s->store);
+    s->store->keys=ROOTS;
+#ifdef KWIN_FF_REGISTRY_LATE_ENABLED
+    s->store->key[HKCU].parent=HKU;
+    save_name(&s->store->key[HKCU].name,current_sid,ARRAY_LEN(current_sid)-1);
+#endif
+    return true;
+}
 bool kwin_ff_registry_call(struct kwin_ff_registry *s,struct kwin_process *p,
                            const struct kwin_profile *profile,struct regs *r) {
     if (!s || !s->owner || !p || p->vm!=s->owner || !kwin_process_ready(p) ||
@@ -373,10 +420,7 @@ bool kwin_ff_registry_call(struct kwin_ff_registry *s,struct kwin_process *p,
     /* Lazy storage keeps the pre-entry path free of registry allocations. */
     if (!s->store) {
         if (e->op==KFREG_RegCloseKey) { r->rax=predefined(a[0])?0:BAD_HANDLE; return true; }
-        s->store=kmalloc_try(sizeof *s->store);
-        if (!s->store) { r->rax=MEMORY; return true; }
-        memset(s->store,0,sizeof *s->store);
-        s->store->keys=ROOTS;
+        if (!acquire(s)) { r->rax=MEMORY; return true; }
     }
     /* Registry exports return LSTATUS directly; never replace TEB LastError. */
     switch (e->op) {
@@ -390,3 +434,53 @@ bool kwin_ff_registry_call(struct kwin_ff_registry *s,struct kwin_process *p,
     }
     return true;
 }
+
+#ifdef KWIN_FF_REGISTRY_LATE_ENABLED
+static const struct kcrt_contract late[]={
+    {"RegDeleteValueW","advapi32.dll",KFREG_RegDeleteValueW,2},
+    {"RegDisablePredefinedCache","advapi32.dll",KFREG_RegDisablePredefinedCache,0}
+};
+u64 kwin_ff_registry_late_import(const struct kwin_ff_registry *s,const char *dll,
+                                 const char *name,u16 ordinal) {
+    return s?kcrt_import(late,ARRAY_LEN(late),s->owner,dll,name,ordinal):0;
+}
+static u32 delete_value(struct kfr_store *s,const kwin_vm *vm,const u64 *a) {
+    u32 key,rights,n=0;
+    u32 status=lookup_handle(s,a[0],&key,&rights);
+    if (status) return status;
+    if (!(rights&SET)) return DENIED;
+    status=name_in(s,vm,a[1],SEGMENT,&n);
+    if (status) return status;
+    struct value *v=find_value(s,key,n);
+    if (!v) return MISSING;
+    /* No public references to a value slot: open handles name the key.
+     * Move the tail into this hole and return both budgets in one step. */
+    s->bytes-=v->size;
+    kfree(v->bytes);
+    struct value *tail=s->value+(--s->values);
+    if (v!=tail) *v=*tail;
+    memset(tail,0,sizeof *tail);
+    return 0;
+}
+bool kwin_ff_registry_late_call(struct kwin_ff_registry *s,struct kwin_process *p,
+                                struct regs *r) {
+    if (!s || !s->owner || !p || p->vm!=s->owner || !kwin_process_ready(p) ||
+        !r || (r->cs&3)!=3) return false;
+    const struct kcrt_contract *e=kcrt_lookup(late,ARRAY_LEN(late),r->rax);
+    u64 a[12];
+    if (!e || !kcrt_exact(p->vm,e->op) || !kwin_invoke_args(p->vm,r,e->argc,a)) return false;
+    if (!acquire(s)) { r->rax=MEMORY; return true; }
+    switch (e->op) {
+    case KFREG_RegDeleteValueW:
+        r->rax=delete_value(s->store,p->vm,a);
+        return true;
+    case KFREG_RegDisablePredefinedCache:
+        s->store->uncached=true;
+        memset(&s->store->current,0,sizeof s->store->current);
+        r->rax=0;
+        return true;
+    default:
+        return false;
+    }
+}
+#endif

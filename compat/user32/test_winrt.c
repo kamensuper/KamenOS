@@ -178,6 +178,14 @@ static void apartments(void) {
     struct kwin_thread_view other={a.p.layout.teb,LOW,TOP,a.p.tid+1};
     a.p.active=&other;
     C(!kwin_winrt_call(&a.s,&a.p,&r) && a.s.count==2);
+    r.ss=0x1b; r.vec=0x80;
+    C(!kwin_winrt_call(&a.s,&a.p,&r));
+    other.tid=a.p.tid;
+    ++other.teb; C(!kwin_winrt_call(&a.s,&a.p,&r)); --other.teb;
+    ++other.stack_limit; C(!kwin_winrt_call(&a.s,&a.p,&r)); --other.stack_limit;
+    ++other.stack_top; C(!kwin_winrt_call(&a.s,&a.p,&r)); --other.stack_top;
+    r.err=1; C(!kwin_winrt_call(&a.s,&a.p,&r)); r.err=0;
+    C(kwin_winrt_call(&a.s,&a.p,&r) && a.s.count==1);
     a.p.active=NULL;
     C(b.s.count==1 && b.s.model==2);
     /* Both processes deliberately exit before balancing all references. */

@@ -151,7 +151,13 @@ void kmain(void) {
 #endif
 #ifdef KWIN_FIREFOX_ENABLED
     extern void kwin_firefox_attempt(void);
-#ifdef KWIN_FF_TRIO_ENABLED
+#ifdef KWIN_FF_EXE_ENABLED
+#ifndef KWIN_FF_GUI_ENABLED
+    if (boot_token(cmdline, "kwin-ff-exe")) kwin_firefox_attempt();
+#endif
+#elif defined(KWIN_FF_MOZ_ENABLED)
+    if (boot_token(cmdline, "kwin-ff-moz")) kwin_firefox_attempt();
+#elif defined(KWIN_FF_TRIO_ENABLED)
     if (boot_token(cmdline, "kwin-ff-trio")) kwin_firefox_attempt();
 #elif defined(KWIN_FF_DUO_ENABLED)
     if (boot_token(cmdline, "kwin-ff-duo")) kwin_firefox_attempt();
@@ -213,6 +219,11 @@ void kmain(void) {
         dlg_message(NULL, "Live session", "The paired USB data partition is unavailable. This session uses RAM. Files and settings will be lost on shutdown. See System Log for details.", IC_WARN);
     else notify(rootfs->dev == &ramdev ? "Live session: files and settings are temporary" : "Saving files and settings to the boot USB");
     klog("desktop: started at %dx%d, theme \"%s\"", screen.w, screen.h, theme_names[cfg.theme]);
+#if defined(KWIN_FF_EXE_ENABLED) && defined(KWIN_FF_GUI_ENABLED)
+    /* Only the desktop profile defers the exact EXE command. All signed
+     * preparation, privilege and provenance checks stay in the launcher. */
+    if (boot_token(cmdline, "kwin-ff-exe")) kwin_firefox_attempt();
+#endif
     bool finder=boot_token(cmdline, "kwin-finder");
     if (finder || boot_token(cmdline, "kwin-reader")) {
         /* Only the sole live RAM boot module can source this fixed snapshot. */

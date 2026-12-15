@@ -6,7 +6,8 @@
 enum kwin_ff_policy_op {
     KFPL_GetProcessMitigationPolicy=0x2e9,
     KFPL_SetProcessMitigationPolicy,
-    KFPL_HeapSetInformation
+    KFPL_HeapSetInformation,
+    KFPL_SetThreadInformation=0x2f7
 };
 struct kwin_ff_policy { kwin_vm *owner; struct kwin_ff_handles *handles; };
 bool kwin_ff_policy_enable(struct kwin_ff_policy *s,struct kwin_ff_handles *h);

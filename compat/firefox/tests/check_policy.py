@@ -27,6 +27,7 @@ def main():
         work = Path(name)
         ops = ('GetProcessMitigationPolicy SetProcessMitigationPolicy HeapSetInformation').split()
         allow = {name: 0x2e9+i for i,name in enumerate(ops)}
+        allow["SetThreadInformation"] = 0x2f7
         with (work / 'policy_rows.inc').open('w', encoding='ascii') as out:
             for i, image in enumerate(PIN):
                 rows = normal(args.inputs.resolve() / image)

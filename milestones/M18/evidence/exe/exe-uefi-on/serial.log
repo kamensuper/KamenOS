@@ -1,0 +1,64 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU DVD-ROM QM00005 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
+[2J[01;01H[01;01H[2J[01;01H[01;01H[   0.012] KamenOS 1.0 starting, firmware: UEFI (64-bit)
+[   0.012] cpu: QEMU TCG CPU version 2.5+ (AuthenticAMD), tsc 2595 MHz, timer irq alive
+[   0.013] mem: 507 MiB installed, 384 MiB usable, heap 269 MiB
+[   0.013] video: 1024x768, 32 bpp, pitch 4096
+[   0.013] cmdline: "kwin-probe kwin-protect kwin-ff-exe"
+[   0.013] KWIN: begin
+[   0.016] KWIN: marker pass cpl=3 exit=42 token=4b57494e
+[   0.017] KWIN: fault pass cpl=3 vector=6 rip=401000
+[   0.018] KWIN: console bytes=18 text=KWIN-WRITEFILE-OK
+[   0.018] KWIN: writefile pass cpl=3 exit=42
+[   0.018] KWIN: repeat pass cpl=3 exit=42 token=4b57494e
+[   0.018] KWIN: summary pass=4 fail=0
+[   0.019] KWIN: protect nx pass cpl=3 vector=14 err=15 rip=6fffffd8 cr2=6fffffd8
+[   0.019] KWIN: protect readonly pass cpl=3 vector=14 err=7 rip=401000 cr2=401000
+[   0.019] KWIN: protections pass=2 fail=0
+[   0.050] KWIN-FF: source firefox.exe bytes=1081984 sha256=6a6175344a8cb4215d3c5202f718531adc0c13828e36f47a13a934cee61c0c7b
+[   0.071] KWIN-FF: source mozglue.dll bytes=736384 sha256=b70e0997bd8e7ea3e5caf90c84e33c07272e1ee11dba21ab16b596111019b2c4
+[   0.089] KWIN-FF: source msvcp140.dll bytes=643512 sha256=7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca
+[   0.094] KWIN-FF: source vcruntime140.dll bytes=178616 sha256=d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7
+[   0.095] KWIN-FF: source vcruntime140_1.dll bytes=50112 sha256=a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e
+[   0.101] KWIN-FF: pe firefox.exe image=1089536 base=140000000 entry=3aeb0 dirs=367f normal=324 delay=78 ordinals=5 cfg=303
+[   0.105] KWIN-FF: pe mozglue.dll image=757760 base=180000000 entry=53640 dirs=367f normal=235 delay=27 ordinals=1 cfg=553
+[   0.109] KWIN-FF: pe msvcp140.dll image=643072 base=181000000 entry=60710 dirs=147f normal=185 delay=0 ordinals=0 cfg=1209
+[   0.110] KWIN-FF: pe vcruntime140.dll image=180224 base=182000000 entry=1ba60 dirs=147f normal=35 delay=0 ordinals=0 cfg=107
+[   0.111] KWIN-FF: pe vcruntime140_1.dll image=49152 base=183000000 entry=44a0 dirs=147f normal=27 delay=0 ordinals=0 cfg=14
+[   0.187] KWIN-FF: link firefox.exe code=86 data=2 providers=233 missing=3 first=kernel32.dll!CreateProcessW
+[   0.220] KWIN-FF: link mozglue.dll code=45 data=4 providers=186 missing=0 first=none
+[   0.248] KWIN-FF: link msvcp140.dll code=18 data=0 providers=167 missing=0 first=none
+[   0.253] KWIN-FF: link vcruntime140.dll code=0 data=0 providers=35 missing=0 first=none
+[   0.256] KWIN-FF: link vcruntime140_1.dll code=5 data=0 providers=22 missing=0 first=none
+[   0.295] KWIN-FF: runtime leaf=3 dir64=196 defaults=3 eh=15 typed=35/35 private-iat=35 active=0
+[   0.371] KWIN-FF: policy candidates=1311 fid-denied=6 export-denied=865 override-pending=4
+[   1.192] KWIN-FF: dryframe images=5 slots=10 check=1311 dispatch=1311 deny=1750 negative=4452 live=0
+[   1.206] KWIN-FF: cfg-control cpl=3 check=1 dispatch=1 provider=1 deny=4 pe=0
+[   1.206] KWIN-MOZ: guard targets=1311 entropy=1 seeded=1
+[   3.465] KWIN-EXE: admitted=3,4,2,1 entries=18201ba60,1830044a0,181060710,180052090,180053640 private-iat=806 direct=160 provider=643 restricted=3 delay=105 sealed=1 exe=0
+[   3.499] KWIN-EXE: attach index=3 tls=0 status=0 cs=23 vector=80 rip=6001004d result=1 calls=4 services=3 cfg=0 refused=0 ok=1
+[   3.519] KWIN-EXE: attach index=4 tls=0 status=0 cs=23 vector=80 rip=6001009d result=1 calls=4 services=3 cfg=0 refused=0 ok=1
+[   6.131] KWIN-EXE: attach index=2 tls=0 status=0 cs=23 vector=80 rip=600100ed result=1 calls=357 services=235 cfg=64 refused=0 ok=1
+[   6.135] KWIN-EXE: attach index=1 tls=1 status=0 cs=23 vector=80 rip=6001013d result=0 calls=1 services=0 cfg=0 refused=0 ok=1
+[   6.351] KWIN-EXE: attach index=1 tls=0 status=0 cs=23 vector=80 rip=6001018d result=1 calls=38 services=30 cfg=1 refused=0 ok=1
+[   6.356] KWIN-EXE: application slot=1 attach=1 target=140034a80 status=0 cs=23 vector=80 rip=6001214d result=0 calls=1 services=0 cfg=0 refused=0 terminal=0 returned=1
+[   6.360] KWIN-EXE: application slot=2 attach=1 target=140038120 status=0 cs=23 vector=80 rip=6001219d result=0 calls=1 services=0 cfg=0 refused=0 terminal=0 returned=1
+[   7.843] KWIN-EXE: application slot=0 attach=1 target=14003aeb0 status=2 cs=23 vector=80 rip=6000262f result=0 calls=237 services=231 cfg=2 refused=3c5 terminal=0 returned=0
+[   7.843] KWIN-EXE: phase=main-entry attached=4 complete=0 browser=0
+[   7.961] KWIN-EXE: STOP stage=runtime-exe reason=blocked complete=0 browser=0 published=0 reclaimed=1
+[   7.962] pci: 5 devices
+[   7.963] pci 00:00.0 8086:29c0 Intel - Host bridge
+[   7.963] pci 00:01.0 1234:1111 QEMU - Display controller
+[   7.963] pci 00:1f.0 8086:2918 Intel - ISA bridge
+[   7.963] pci 00:1f.2 8086:2922 Intel - SATA controller (AHCI)
+[   7.963] pci 00:1f.3 8086:2930 Intel - SMBus controller
+[   7.963] apic: LINT0 set to ExtINT (xapic)
+[   7.965] acpi: rev 2, 6 tables, soft-off available, reset register available
+[   7.986] ps2: keyboard ready, pointer present with wheel, input by interrupt
+[   7.986] usb: no controller in use
+[   7.991] idle: timer armed for the next deadline (55 ms at most)
+[   7.993] falsfs: mounted "kamenos-root" from ram0, 21665 of 24576 blocks free
+[   7.994] net: no supported wired adapter
+[   8.037] notice: Live session: files and settings are temporary
+[   8.037] desktop: started at 1024x768, theme "Granite"
+[  15.626] power: shutdown requested from a terminal

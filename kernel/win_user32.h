@@ -143,6 +143,10 @@ bool kwu_map_callbacks(kwin_vm *vm);
 bool kwu_arm(kwin_vm *vm, struct regs *r, const kwu_result *out);
 bool kwu_complete(kwin_vm *vm, struct regs *r);
 bool kwu_open(kwin_vm *vm);
+/* The optional signed program adapter supplies an exact callback authority.
+ * Never use a broad executable-section grant as a signed programme guard. */
+typedef bool (*kwu_target_fn)(void *ctx,const kwin_vm *owner,u64 dest);
+bool kwu_open_guarded(kwin_vm *vm,kwu_target_fn approved,void *ctx);
 void kwu_close(kwin_vm *vm);
 bool kwu_call(kwin_vm *vm, u32 op, const u64 args[12], kwu_result *out);
 #endif

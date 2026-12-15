@@ -89,6 +89,10 @@ u32 kwin_ffh_thread_query(const struct kwin_ff_handles *s,u64 handle,u32 needed,
 bool kwin_ffh_thread_complete(struct kwin_ff_handles *s,const struct kwin_process *p,u32 status);
 u32 kwin_ffh_token_open(struct kwin_ff_handles *s,u64 process,u32 pid,u32 rights,u64 output);
 u32 kwin_ffh_token_query(const struct kwin_ff_handles *s,u64 handle,u32 pid);
+/* A trusted paired scheduler may publish just the two lifecycle handles.
+ * These are never usable for memory, code, token or context operations. */
+u32 kwin_ffh_child_pair(struct kwin_ff_handles *,u32 pid,u32 tid,u64 out[2]);
+bool kwin_ffh_child_finish(struct kwin_ff_handles *,u32 pid,u32 tid,u32 status);
 u32 kwin_ffh_self_open(struct kwin_ff_handles *s,u32 pid,u32 rights,u64 *handle);
 u32 kwin_ffh_self_access(const struct kwin_ff_handles *s,u64 handle,u32 pid,u32 rights);
 u32 kwin_ffh_job_open(struct kwin_ff_handles *s,u64 *handle);

@@ -66,7 +66,7 @@ static const struct pair { const char *dll, *name; u32 op; unsigned image; } pai
 };
 static void names(void) {
     unsigned totals[5]={0},hits[5]={0};
-    const unsigned counts[]={324,235,185,35,27},admitted[]={3,0,0,0,0};
+    const unsigned counts[]={324,235,185,35,27},admitted[]={4,0,0,0,0};
     for (unsigned i=0;i<ARRAY_LEN(pairs);i++) {
         const struct pair e=pairs[i];
         ++totals[e.image];
@@ -107,9 +107,44 @@ static u64 memory(u32 op,u64 x,u64 y,u64 z,u64 w) {
     C(kwin_memory_call(a.memory,&r));
     return r.rax;
 }
+static void thread_policy(void) {
+    const u64 self=UINT64_MAX-1;
+    const u32 op=KFPL_SetThreadInformation;
+    struct regs r=frame(op,self,2,OUT,4);
+    C(!kwin_ff_policy_call(&a.policy,&b.p,b.memory,&r));
+    C(!kwin_ff_policy_call(&a.policy,&a.p,b.memory,&r));
+    r.rip++;
+    C(!kwin_ff_policy_call(&a.policy,&a.p,a.memory,&r));
+    r.rip--;
+    kwin_vm_test_nx=false;
+    C(!kwin_ff_policy_call(&a.policy,&a.p,a.memory,&r));
+    kwin_vm_test_nx=true;
+    C(kwin_vm_code_locked(a.p.vm));
+    u64 limited;
+    C(!kwin_ffh_thread_open(&a.h,a.p.tid,0x40,&limited));
+    put(OUT,UINT64_C(0x5a5a123400000001));
+    C(!invoke(op,limited,2,OUT,4,0).rax && error(&a)==5);
+    C(!invoke(op,UINT64_MAX,2,OUT,4,0).rax && error(&a)==6);
+    C(!invoke(op,0,2,OUT,4,0).rax && error(&a)==6);
+    C(!invoke(op,self,0,OUT,4,0).rax && error(&a)==50);
+    C(!invoke(op,self,3,OUT,12,0).rax && error(&a)==50);
+    C(!invoke(op,self,2,OUT,8,0).rax && error(&a)==87);
+    C(!invoke(op,self,2,TOP-3,4,0).rax && error(&a)==998);
+    C(!invoke(op,self,2,UINT64_MAX,4,0).rax && error(&a)==998);
+    C(!invoke(op,self,2,OUT,4,0).rax && error(&a)==5);
+    C(get(OUT)==UINT64_C(0x5a5a123400000001) && kwin_vm_code_locked(a.p.vm));
+    C(GET(UINT64_MAX,2,4) && (u32)get(OUT)==1);
+    put(OUT,2);
+    C(!invoke(op,self,2,OUT,4,0).rax && error(&a)==87);
+    put(OUT,UINT64_C(0xffffffff00000000));
+    C(invoke(op,self,2,OUT,4,0).rax==1 && error(&a)==87);
+    C(GET(UINT64_MAX,2,4) && (u32)get(OUT)==1 && kwin_vm_code_locked(a.p.vm));
+    C(kwin_vm_code_locked(b.p.vm));
+}
 static void policies(void) {
     setup(&a,40); setup(&b,60);
     names();
+    thread_policy();
     C(kwin_vm_code_locked(a.p.vm) && kwin_vm_code_locked(b.p.vm));
     struct regs r=frame(KFPL_GetProcessMitigationPolicy,UINT64_MAX,0,OUT,8);
     C(!kwin_ff_policy_call(&a.policy,&a.p,b.memory,&r));
@@ -199,5 +234,5 @@ static void harden(void) {
 int main(void) {
     kwin_vm_test_cr3=virt_to_phys(root);
     policies(); harden();
-    printf("Policy checks: PASS %u (3 Firefox imports, sealed VM and heap failure latches)\n",tests);
+    printf("Policy checks: PASS %u (4 Firefox imports, sealed VM and heap failure latches)\n",tests);
 }

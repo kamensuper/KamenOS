@@ -107,6 +107,51 @@ static void basic(void) {
     ended(resume(r,56),KINIT__initterm,0);
     call_at(LOW+8,KINIT__initterm,LIST,LIST+16,false);
 }
+/* Narrow tail caller witness: runtime itself checks signed target bytes,
+ * service ID and arguments. MK1 takes no authority from the active view. */
+static void initializer_tail(void) {
+    const struct kwin_thread_view primary={proc.layout.teb,LOW,TOP,proc.tid};
+    proc.active=&primary;
+    struct regs r=CALL(_initterm,LIST,LIST+48);
+    CHECK(kwin_crtinit_tail_initializer(&state,&proc,&r)==F1);
+    CHECK(!kwin_crtinit_tail_onexit(&state,&proc,&r));
+    struct regs t=r;
+    t.rax=0x3b0; t.rip=kwin_invoke_address(0x3b0)+7;
+    CHECK(kwin_crtinit_tail_initializer(&state,&proc,&t)==F1);
+#define REJECT(field,bad) do { struct regs copy=t; copy.field=(bad); \
+    CHECK(!kwin_crtinit_tail_initializer(&state,&proc,&copy)); } while (0)
+    REJECT(rsp,t.rsp+16); REJECT(rsp,t.rsp-8);
+    REJECT(cs,8); REJECT(ss,0); REJECT(err,1); REJECT(vec,0x81);
+    REJECT(rflags,0); REJECT(rflags,0x602); REJECT(rflags,0x3202);
+    REJECT(rbx,1); REJECT(rbp,1); REJECT(rdi,3); REJECT(rsi,255);
+    REJECT(r12,1); REJECT(r13,2); REJECT(r14,3); REJECT(r15,4);
+#undef REJECT
+    struct kwin_thread_view other=primary;
+    proc.active=&other;
+#define FOREIGN(field) do { other=primary; ++other.field; \
+    CHECK(!kwin_crtinit_tail_initializer(&state,&proc,&t)); } while (0)
+    FOREIGN(teb); FOREIGN(tid); FOREIGN(stack_top); FOREIGN(stack_limit);
+#undef FOREIGN
+    proc.active=&primary;
+    put(TOP-40,&(u64){F2},8);
+    CHECK(!kwin_crtinit_tail_initializer(&state,&proc,&t));
+    put(TOP-40,&(u64){RA},8);
+    put(TOP-88,&(u64){F2},8);
+    CHECK(!kwin_crtinit_tail_initializer(&state,&proc,&t));
+    put(TOP-88,&(u64){KWIN_CRTINIT_RETURN},8);
+    refuse=F1; CHECK(!kwin_crtinit_tail_initializer(&state,&proc,&t)); refuse=0;
+    CHECK(kwin_crtinit_tail_initializer(&state,&proc,&t)==F1);
+    struct regs nested=call_at(r.rsp-48,KINIT__initterm_e,LIST+24,LIST+32,true);
+    CHECK(!kwin_crtinit_tail_initializer(&state,&proc,&t));
+    CHECK(kwin_crtinit_tail_initializer(&state,&proc,&nested)==F2);
+    nested=resume(nested,17);
+    CHECK(nested.rax==17 && kwin_crtinit_tail_initializer(&state,&proc,&t)==F1);
+    r=resume(r,0); CHECK(kwin_crtinit_tail_initializer(&state,&proc,&r)==F2);
+    r=resume(r,0); CHECK(kwin_crtinit_tail_initializer(&state,&proc,&r)==F3);
+    ended(resume(r,0),KINIT__initterm,0);
+    CHECK(!kwin_crtinit_tail_initializer(&state,&proc,&t));
+    proc.active=NULL;
+}
 static void bad_frames(void) {
     struct regs r=CALL(_initterm,LIST,LIST+16);
     r=returned(r,0);
@@ -150,6 +195,7 @@ static void exits(void) {
     struct regs r=CALL(_execute_onexit_table,DATA,0);
     CHECK(r.rip==F2);
     CHECK(kwin_crtinit_tail_onexit(&state,&proc,&r)==F2);
+    CHECK(!kwin_crtinit_tail_initializer(&state,&proc,&r));
     struct regs badtail=r;
     badtail.rsp+=16; CHECK(!kwin_crtinit_tail_onexit(&state,&proc,&badtail));
     badtail=r; ++badtail.r12; CHECK(!kwin_crtinit_tail_onexit(&state,&proc,&badtail));
@@ -358,7 +404,7 @@ static void nt_stop(void) {
     teardown();
 }
 int main(int argc,char **argv) {
-    setup(); basic(); bad_frames(); exits();
+    setup(); basic(); initializer_tail(); bad_frames(); exits();
 #ifdef KWIN_CRT_GRAPH
     CHECK(argc==2); graph(argv[1],resolve,kwin_crtinit_op,(u32[]){13,10,10,2,2});
     KWIN_CRTINIT_APIS(CRT_SEEN)

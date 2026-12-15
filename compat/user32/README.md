@@ -358,7 +358,7 @@ nonempty subset of the actual active processor mask is allowed. Process
 and invalid handles are rejected. The separate worker-thread lab is not
 mixed into this profile.
 
-## Primary-process times
+## Single-process times
 
     python3 -B compat/user32/check_usage.py /path/to/verified-closure
 
@@ -371,7 +371,17 @@ the calibrated monotonic clock, excluding service HLT waits and time
 outside the gate. Accounting is in microseconds at trap boundaries, returned
 as FILETIME counts (100 ns units). This includes entry/exit overhead and is
 not scheduler-wide accounting. Exit time is undefined for the living self;
-we write zero. Other processes and scheduled workers are not supported.
+we write zero. Other processes are not supported.
+
+Scheduled entry must opt in explicitly with both the accounting bank
+and kwin_enter_options.usage_process, pointing to the exact process
+owning this relay. Its primary TEB and stack must match at entry. The
+scheduler may alternate between that primary and its one prepared
+worker only. An owner mismatch, cross-VM attempt, unexpected TEB/stack
+or child-fault configuration fails closed. Time is summed for this
+process, not attributed to an individual lane. FX snapshots and updates
+stay disabled for scheduled invocations. The private pool fixture tests
+scheduled accounting on both lanes under QEMU (see THREADPOOL.md).
 
 The signed namespace consults the existing process-handle access broker.
 An admitted nonscheduled caller must use the same provider's supervisor

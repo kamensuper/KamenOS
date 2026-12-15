@@ -7,7 +7,7 @@
 extern const u8 kwin_ff_duo_driver[4096];
 #define LABEL(x) extern const u8 kwin_ff_w_##x[]
 LABEL(start); LABEL(spawn); LABEL(resume); LABEL(wait); LABEL(query); LABEL(close);
-LABEL(return); LABEL(entry); LABEL(tid); LABEL(end);
+LABEL(return); LABEL(entry); LABEL(tid); LABEL(end); LABEL(context);
 #undef LABEL
 static u64 label(const u8 *ptr) {
     u64 off=(uintptr_t)ptr-(uintptr_t)kwin_ff_duo_driver;
@@ -85,7 +85,7 @@ bool kwin_ff_worker_service(struct kwin_ff_worker *w,struct regs *r,bool *claime
         }
         return true;
     }
-    if (op!=KFT_beginthreadex && op!=KFT_ResumeThread && op!=KWIN_FF_WAIT_OP &&
+    if (op!=KFT_beginthreadex && op!=KFT_GetThreadContext && op!=KFT_ResumeThread && op!=KWIN_FF_WAIT_OP &&
         op!=KFWS_GetExitCodeThread && op!=KFFH_CloseHandle && op!=0x201) {
         *claimed=false; return true;
     }
@@ -97,6 +97,13 @@ bool kwin_ff_worker_service(struct kwin_ff_worker *w,struct regs *r,bool *claime
         return !main && w->events==2 && r->rsp==KWIN_WORKER_TOP-136 &&
             kwin_process_call(p,r) && r->rax==p->tid+1;
     }
+    if (op==KFT_GetThreadContext) {
+        if (!main || ret!=PC(context) || w->stage!=1 || args[0]!=w->public_handle ||
+            r->rsp!=p->layout.rsp-96-1280 || args[1]!=r->rsp+40 ||
+            !kwin_ff_thread_call(&w->t,p,r) || r->rax!=1) return false;
+        w->stage=6;
+        return true;
+    }
     if (!main || r->rsp!=p->layout.rsp-96) return false;
     switch (op) {
     case KFT_beginthreadex:
@@ -107,7 +114,7 @@ bool kwin_ff_worker_service(struct kwin_ff_worker *w,struct regs *r,bool *claime
         w->stage=1;
         return true;
     case KFT_ResumeThread:
-        if (ret!=PC(resume) || w->stage!=1 || args[0]!=w->public_handle ||
+        if (ret!=PC(resume) || w->stage!=6 || args[0]!=w->public_handle ||
             !kwin_ff_thread_call(&w->t,p,r) || r->rax!=1) return false;
         w->stage=2;
         return true;

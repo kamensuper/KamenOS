@@ -6,7 +6,8 @@ enum { DEP=0, DYNAMIC=2, OPTIONS=5, DENIED=5, UNSUPPORTED=50, INVALID=87, FAULT=
 static const struct route { const char *name; u32 op,count; } routes[]={
     {"GetProcessMitigationPolicy",KFPL_GetProcessMitigationPolicy,4},
     {"SetProcessMitigationPolicy",KFPL_SetProcessMitigationPolicy,3},
-    {"HeapSetInformation",KFPL_HeapSetInformation,4}
+    {"HeapSetInformation",KFPL_HeapSetInformation,4},
+    {"SetThreadInformation",KFPL_SetThreadInformation,4}
 };
 static const struct route *find_op(u64 op) {
     for (u32 i=0;i<ARRAY_LEN(routes);++i) if (op==routes[i].op) return routes+i;
@@ -73,6 +74,26 @@ static u32 strengthen(const kwin_vm *vm,const u64 *a) {
     }
     return requested==1?0:DENIED;
 }
+/* Only the current thread's dynamic-code restriction is represented.
+ * The process policy always prohibits dynamic code without AllowThreadOptOut.
+ * A valid DWORD zero requests the enforced default. A request to opt out
+ * never sets a flag, creates an executable mapping or weakens that policy. */
+static u32 thread_info(struct kwin_ff_policy *s,const struct kwin_process *p,const u64 *a) {
+    enum { SET_INFO=0x20, ACTIVE_CODE=259, THREAD_DYNAMIC=2 };
+    if (a[0]!=UINT64_MAX-1) {
+        u32 tid=0,code=0;
+        const u32 status=kwin_ffh_thread_query(s->handles,a[0],SET_INFO,&tid,&code);
+        if (status) return status;
+        const u32 current=p->active?p->active->tid:p->tid;
+        if (!current || tid!=current || code!=ACTIVE_CODE) return DENIED;
+    }
+    if ((u32)a[1]!=THREAD_DYNAMIC) return UNSUPPORTED;
+    u32 value;
+    if ((u32)a[3]!=sizeof value) return INVALID;
+    if (!kwin_vm_read(s->owner,&value,a[2],sizeof value)) return FAULT;
+    if (value&~UINT32_C(1)) return INVALID;
+    return value?DENIED:0;
+}
 bool kwin_ff_policy_call(struct kwin_ff_policy *s,struct kwin_process *p,
                           struct kwin_memory *memory,struct regs *r) {
     if (!live(s) || !p || p->vm!=s->owner || !kwin_process_ready(p) ||
@@ -90,8 +111,12 @@ bool kwin_ff_policy_call(struct kwin_ff_policy *s,struct kwin_process *p,
         /* A broken invariant is a supervisor failure, not a successful
          * response or a downgrade that the guest could keep running under. */
         if (!kwin_vm_code_locked(s->owner)) return false;
-        error=fn->op==KFPL_GetProcessMitigationPolicy ? query(s,p->pid,a) :
-                                                       strengthen(s->owner,a);
+        switch (fn->op) {
+        case KFPL_GetProcessMitigationPolicy: error=query(s,p->pid,a); break;
+        case KFPL_SetProcessMitigationPolicy: error=strengthen(s->owner,a); break;
+        case KFPL_SetThreadInformation: error=thread_info(s,p,a); break;
+        default: return false;
+        }
     }
     r->rax=!error;
     return !error || kwin_process_write_error(p,error);

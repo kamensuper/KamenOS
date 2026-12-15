@@ -79,3 +79,7 @@ bool kwin_crtinit_callback(struct kwin_crtinit *s,struct kwin_process *p,struct 
  * its callsite. Does not itself approve any service, target, or argument. */
 u64 kwin_crtinit_tail_onexit(const struct kwin_crtinit *,const struct kwin_process *,
                              const struct regs *);
+/* Approved active _initterm(_e) callback, same-thread exact tail frame.
+ * Caller must additionally verify the signed method, gate and arguments. */
+u64 kwin_crtinit_tail_initializer(const struct kwin_crtinit *,const struct kwin_process *,
+                                  const struct regs *);

@@ -25,3 +25,12 @@ u64 kwin_ff_registry_import(const struct kwin_ff_registry *s,const char *dll,
                             const char *name,u16 ordinal);
 bool kwin_ff_registry_call(struct kwin_ff_registry *s,struct kwin_process *p,
                            const struct kwin_profile *profile,struct regs *r);
+
+#ifdef KWIN_FF_REGISTRY_LATE_ENABLED
+/* ADVAPI32 delay-only names. Not ordinary registry API-set grants. */
+enum { KFREG_RegDeleteValueW=0x1fa,KFREG_RegDisablePredefinedCache=0x1fb };
+u64 kwin_ff_registry_late_import(const struct kwin_ff_registry *s,const char *dll,
+                                 const char *name,u16 ordinal);
+bool kwin_ff_registry_late_call(struct kwin_ff_registry *s,struct kwin_process *p,
+                                struct regs *r);
+#endif

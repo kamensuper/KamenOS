@@ -30,6 +30,10 @@ struct kwin_ff_live {
 #ifdef KWIN_FF_TRIO_ENABLED
     const struct kwin_ff_trio *trio;
     u32 trio_active;
+#ifdef KWIN_FF_MOZ_ENABLED
+    const struct kwin_ff_moz *moz;
+    bool exe;
+#endif
 #endif
     const struct kwin_relay *duo_relay; /* worker witness build only */
 };
@@ -56,4 +60,21 @@ bool kwin_ff_live_duo(struct kwin_ff_live *l,const struct kwin_process *p,
 bool kwin_ff_live_trio(struct kwin_ff_live *l,const struct kwin_process *p,
                        const struct kwin_five_guard *g,const struct kwin_ff_trio *tri,
                        const struct kwin_dll_registry *r);
+#endif
+
+#ifdef KWIN_FF_MOZ_ENABLED
+bool kwin_ff_live_moz(struct kwin_ff_live *l,const struct kwin_process *p,
+                       const struct kwin_five_guard *g,const struct kwin_ff_moz *moz,
+                       const struct kwin_dll_registry *r);
+#endif
+
+#ifdef KWIN_FF_MOZ_ENABLED
+/* Sealed five-image profile, after independent typed binding has
+ * produced 324 sorted normal EXE slots and their expected addresses.
+ * Supervisor sets trio_active to 1..4 during library notifications,
+ * then to 5 only for the two EXE TLS callbacks and application. */
+bool kwin_ff_live_exe(struct kwin_ff_live *l,const struct kwin_process *p,
+                       const struct kwin_five_guard *g,const struct kwin_ff_moz *moz,
+                       const struct kwin_dll_registry *r,
+                       const u32 offsets[324],const u64 addresses[324]);
 #endif

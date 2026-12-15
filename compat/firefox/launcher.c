@@ -1,5 +1,11 @@
 #ifdef KWIN_FF_TRIO_ENABLED
 #include "kwin_ff_trio_run.h"
+#ifdef KWIN_FF_MOZ_ENABLED
+#include "kwin_ff_quad.h"
+#ifdef KWIN_FF_EXE_ENABLED
+#include "kwin_ff_exe.h"
+#endif
+#endif
 #endif
 /*
  * Offline KamenOS admission path for the five original images of the Mozilla launch graph.
@@ -318,7 +324,11 @@ static bool prepare_guard(struct pending *s) {
              live.check,live.dispatch,live.provider,live.denied);
     }
 #ifdef KWIN_FF_TRIO_ENABLED
+#ifdef KWIN_FF_MOZ_ENABLED
+    klog("KWIN-MOZ: guard targets=%u entropy=%u seeded=%u",count,(u32)rng,(u32)s->guard.seeded);
+#else
     klog("KWIN-TRIO: guard targets=%u entropy=%u seeded=%u",count,(u32)rng,(u32)s->guard.seeded);
+#endif
 #elif defined(KWIN_FF_DUO_ENABLED)
     klog("KWIN-DUO: guard targets=%u entropy=%u seeded=%u",count,(u32)rng,(u32)s->guard.seeded);
 #elif defined(KWIN_FF_LEAF_ENABLED)
@@ -459,7 +469,39 @@ void kwin_firefox_attempt(void) {
 #endif
     reason="guard-input";
     if (!prepare_guard(s)) goto out;
-#ifdef KWIN_FF_TRIO_ENABLED
+#ifdef KWIN_FF_EXE_ENABLED
+    (void)missing;
+    stage="runtime-exe"; reason="cfg-cookie";
+    if (s->guard.seeded) {
+        struct kwin_guard_copy copies[5];
+        struct kwin_ff_pair_input items[5];
+        static const u32 order[]={3,4,2,1,0};
+        for (u32 j=0;j<5;++j) {
+            u32 index=order[j];
+            struct inert *d=&s->file[index];
+            copies[j]=s->copies[index];
+            items[j]=(struct kwin_ff_pair_input){&d->pe,input[index].start,d->image,input[index].bytes,d->pe.image_size};
+        }
+        trio=kwin_ff_exe_run(items,copies,&s->guard,stage_assets,s);
+        reason=trio?"returned":"blocked";
+    }
+#elif defined(KWIN_FF_MOZ_ENABLED)
+    (void)missing;
+    stage="runtime-moz"; reason="cfg-cookie";
+    if (s->guard.seeded) {
+        struct kwin_guard_copy copies[4];
+        struct kwin_ff_pair_input items[4];
+        static const u32 order[]={3,4,2,1};
+        for (u32 j=0;j<4;++j) {
+            u32 index=order[j];
+            struct inert *d=&s->file[index];
+            copies[j]=s->copies[index];
+            items[j]=(struct kwin_ff_pair_input){&d->pe,input[index].start,d->image,input[index].bytes,d->pe.image_size};
+        }
+        trio=kwin_ff_quad_run(items,copies,&s->guard,stage_assets,s);
+        reason=trio?"returned":"blocked";
+    }
+#elif defined(KWIN_FF_TRIO_ENABLED)
     (void)missing;
     stage="runtime-trio"; reason="cfg-cookie";
     if (s->guard.seeded) {
@@ -523,7 +565,13 @@ out:
         for (u32 i=0;i<ARRAY_LEN(input);i++) if (s->file[i].image) kfree(s->file[i].image);
         kfree(s);
     }
-#ifdef KWIN_FF_TRIO_ENABLED
+#ifdef KWIN_FF_EXE_ENABLED
+    klog("KWIN-EXE: STOP stage=%s reason=%s complete=%u browser=0 published=0 reclaimed=%u",
+         stage,reason,(u32)trio,(u32)(mm_used_bytes==initial));
+#elif defined(KWIN_FF_MOZ_ENABLED)
+    klog("KWIN-MOZ: STOP stage=%s reason=%s complete=%u browser=0 published=0 reclaimed=%u",
+         stage,reason,(u32)trio,(u32)(mm_used_bytes==initial));
+#elif defined(KWIN_FF_TRIO_ENABLED)
     klog("KWIN-TRIO: STOP stage=%s reason=%s complete=%u browser=0 published=0 reclaimed=%u",
          stage,reason,(u32)trio,(u32)(mm_used_bytes==initial));
 #elif defined(KWIN_FF_DUO_ENABLED)

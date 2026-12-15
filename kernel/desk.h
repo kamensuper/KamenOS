@@ -80,6 +80,7 @@ struct win {
 };
 extern int wm_ws, mouse_x, mouse_y, mouse_b;
 void wm_init(void);
+bool wm_initialized(void);
 void wm_input(void);
 bool term_schedule(void);
 void wm_tick(void);

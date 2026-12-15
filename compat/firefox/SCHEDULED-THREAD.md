@@ -22,7 +22,9 @@ machine code. Only release aggregate evidence, sources and instructions.
 This is a KamenOS application driver, not firefox.exe. It loads the two
 signed VCRUNTIME DLLs from the verified release and executes their real
 process and thread attach/detach entries. An approved CPL3 callback is
-started via _beginthreadex(CREATE_SUSPENDED) then ResumeThread. It checks
+started via _beginthreadex(CREATE_SUSPENDED), GetThreadContext, then
+ResumeThread. The primary checks the snapshot IP, SP, flags, selectors
+and MXCSR before permitting the worker to resume. The worker checks
 its private TEB and TID, then calls _endthreadex. The supervisor runs both
 signed FLS destructors with their actual values, verifies their terminal
 free calls, runs reverse thread detach and only then exposes exit status

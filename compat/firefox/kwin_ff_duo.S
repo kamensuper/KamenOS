@@ -59,6 +59,9 @@ kwin_ff_duo_exit1:
 #elif defined(KWIN_FF_DUO_WORKER)
 #include "kwin_ff_worker.inc"
 #endif
+#ifdef KWIN_FF_CHILD_SCHEDULER
+#include "kwin_ff_childproof.inc"
+#endif
 .org kwin_ff_duo_driver+4096,0xcc
 .Lentry_address:
 .size kwin_ff_duo_driver,.-kwin_ff_duo_driver

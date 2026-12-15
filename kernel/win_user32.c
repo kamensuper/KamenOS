@@ -134,7 +134,7 @@ typedef struct {
 } timer;
 
 typedef struct {
-    u64 rsp, rip, caller, hwnd, value, lp;
+    u64 rsp, rip, caller, hwnd, value, lp, proc;
     u32 phase;
 } continuation;
 
@@ -150,6 +150,8 @@ bool kwu_map_callbacks(kwin_vm *vm) {
  * exit, fault, or timeout. No nested process and no cross-VM dispatch. */
 static struct {
     kwin_vm *vm;
+    kwu_target_fn approved;
+    void *guard;
     winclass classes[CLASS_CAP];
     window windows[KWG_WINDOWS];
     timer timers[TIMER_CAP];
@@ -188,6 +190,12 @@ static bool writable(u64 address, size_t size) {
 }
 static bool executable(u64 address) {
     return kwin_vm_check(u.vm, address, 1, KWIN_VM_R | KWIN_VM_X);
+}
+/* A return address may be anywhere inside the verified caller's RX code;
+ * a function registered or invoked as a callback requires its own grant. */
+static bool callable(u64 address) {
+    return executable(address) && !kwin_vm_check(u.vm,address,1,KWIN_VM_W) &&
+        (!u.approved || (u.guard && u.approved(u.guard,u.vm,address)));
 }
 static bool string_at(u16 *dst, u32 cap, u64 address) {
     if (address < KWIN_VM_LOW || address >= KWIN_VM_END) return false;
@@ -375,6 +383,12 @@ bool kwu_open(kwin_vm *vm) {
     kwg_bind_vm(vm);
     return true;
 }
+bool kwu_open_guarded(kwin_vm *vm,kwu_target_fn approved,void *ctx) {
+    if (!approved || !ctx || !kwin_vm_cr3(vm) || !kwu_open(vm)) return false;
+    u.approved=approved;
+    u.guard=ctx;
+    return true;
+}
 void kwu_close(kwin_vm *vm) {
     if (!vm || u.vm != vm) return;
     kwg_bind(NULL);
@@ -392,7 +406,7 @@ static bool register_class(kwu_result *out, u64 address, bool extended) {
     if (!read_at(&d, address, extended ? sizeof d : offsetof(class_data, small_icon)))
         return err(out, ERROR_NOACCESS);
     if (extended && d.cb_or_style != sizeof d) return err(out, ERROR_INVALID_PARAMETER);
-    if (!executable(d.proc)) return err(out, ERROR_INVALID_ADDRESS);
+    if (!callable(d.proc)) return err(out, ERROR_INVALID_ADDRESS);
     if (d.class_extra || d.window_extra < 0 || d.window_extra > EXTRA_LEN || d.menu)
         return err(out, ERROR_NOT_SUPPORTED);
     winclass fresh = { .proc = d.proc, .instance = d.instance, .extra = (u16)d.window_extra,
@@ -570,14 +584,14 @@ static bool destroy_window(kwu_result *out, window *w, bool send_destroy, u64 va
 bool kwu_arm(kwin_vm *vm, struct regs *r, const kwu_result *out) {
     if (!vm || u.vm != vm || !r || !out || !out->sync || u.depth >= FRAME_CAP ||
         (r->cs & 3) != 3 || (r->rsp & 15) != 8 || r->rsp < KWIN_VM_LOW + 48 ||
-        !executable(out->proc) || !executable(r->rip) ||
+        !callable(out->proc) || !executable(r->rip) ||
         !kwin_vm_check(vm, r->rsp - 48, 88, KWIN_VM_R | KWIN_VM_W)) return false;
     u64 caller, gate = KWU_GATE_VA;
     if (!read_at(&caller, r->rsp, sizeof caller) || !executable(caller) ||
         !write_at(r->rsp - 48, &gate, sizeof gate)) return false;
     u.frames[u.depth++] = (continuation){ .rsp = r->rsp, .rip = r->rip,
         .caller = caller, .hwnd = out->hwnd, .value = out->value,
-        .lp = out->lp, .phase = out->sync };
+        .lp = out->lp, .phase = out->sync, .proc = out->proc };
     if (u.depth > u.counters.peak_depth) u.counters.peak_depth = u.depth;
     r->rsp -= 48;
     r->rip = out->proc;
@@ -594,7 +608,7 @@ bool kwu_complete(kwin_vm *vm, struct regs *r) {
     continuation f = u.frames[u.depth - 1];
     u64 check;
     if (r->rsp != f.rsp - 40 || !read_at(&check, f.rsp, sizeof check) ||
-        check != f.caller || !executable(f.rip) || !executable(check)) return false;
+        check != f.caller || !executable(f.rip) || !executable(check) || !callable(f.proc)) return false;
     --u.depth;
     u.frames[u.depth] = (continuation){0};
     u64 result = r->rcx;
@@ -799,7 +813,7 @@ static bool get_message(kwu_result *out, const u64 *a, bool peek) {
 }
 
 static bool invoke(kwu_result *out, u64 proc, u64 hwnd, u32 msg, u64 wp, u64 lp) {
-    if (!executable(proc)) return err(out, ERROR_INVALID_ADDRESS);
+    if (!callable(proc)) return err(out, ERROR_INVALID_ADDRESS);
     out->proc = proc;
     out->hwnd = hwnd;
     out->msg = msg;
@@ -832,7 +846,7 @@ static bool timer_op(kwu_result *out, const u64 *a, bool kill) {
     }
     if (kill) return ret(out, 0);
     if (!slot) return err(out, ERROR_NOT_ENOUGH_QUOTA);
-    if (a[3] && !executable(a[3])) return err(out, ERROR_INVALID_ADDRESS);
+    if (a[3] && !callable(a[3])) return err(out, ERROR_INVALID_ADDRESS);
     u64 id = !a[0] && !slot->interval ? ++u.next_timer : a[1];
     u32 delay = CLAMP((u32)a[2], 10u, (u32)INT32_MAX);
     *slot = (timer){ .hwnd = a[0], .id = id, .proc = a[3],
@@ -867,7 +881,7 @@ static bool window_long(kwu_result *out, window *w, const u64 *a, bool set, bool
         if (!wide) return err(out, ERROR_INVALID_INDEX);
         previous = w->proc;
         if (set) {
-            if (!executable(value)) return err(out, ERROR_INVALID_ADDRESS);
+            if (!callable(value)) return err(out, ERROR_INVALID_ADDRESS);
             w->proc = value;
         }
         break;
@@ -1193,7 +1207,7 @@ static bool display_call(kwu_result *out, u32 op, const u64 *a) {
         /* No screen DC is exposed to guests. Only the screen-space,
          * HDC == NULL variant can be represented faithfully here. */
         if (a[0]) return err(out, ERROR_NOT_SUPPORTED);
-        if (!executable(a[2])) return err(out, ERROR_INVALID_ADDRESS);
+        if (!callable(a[2])) return err(out, ERROR_INVALID_ADDRESS);
         if (a[1]) {
             rectangle clip;
             if (!read_at(&clip, a[1], sizeof clip)) return err(out, ERROR_NOACCESS);

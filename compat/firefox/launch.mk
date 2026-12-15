@@ -3,6 +3,18 @@ KWIN_FIREFOX ?= 0
 KWIN_FF_WORKER ?= 0
 KWIN_FF_CRT_WORKER ?= 0
 KWIN_FF_TRIO ?= 0
+KWIN_FF_MOZ ?= 0
+KWIN_FF_EXE ?= 0
+ifeq ($(KWIN_FF_EXE),1)
+ifneq ($(KWIN_FF_MOZ),1)
+$(error The five-image profile requires the scheduled Mozilla provider bank)
+endif
+endif
+ifeq ($(KWIN_FF_MOZ),1)
+ifneq ($(KWIN_FF_TRIO),1)
+$(error The Mozilla DLL profile requires scheduled trio providers)
+endif
+endif
 KWIN_FF_WORKER_OBJECTS := build/kwin-browser/kwin_ff_duo.o build/kwin-browser/kwin_ff_duo.S.o build/kwin-browser/kwin_ff_cs.o build/kwin-browser/kwin_ff_wait.o build/kwin-browser/kwin_ff_live.o
 $(KWIN_FF_WORKER_OBJECTS) build/kwin_enter.o: build/kwin-firefox-mode
 KWIN_FF_LEAF ?= 0
@@ -11,6 +23,8 @@ ifneq ($(filter 1,$(KWIN_GUI) $(KWIN_DLL) $(KWIN_TLS) $(KWIN_APISET)),)
 $(error Use an isolated KWIN_FIREFOX=1 build, not a combination of lab builds)
 endif
 build/main.o: CFLAGS += -DKWIN_FIREFOX_ENABLED
+build/kwin_enter.o: private CFLAGS += -DKWIN_FF_IRQ_WITNESS
+build/kwin_enter.o: kernel/kwin_irq_guard.h
 KWIN_FF_OBJ := build/kwin-browser/launcher.o build/kwin-browser/config.o build/kwin-browser/exports.o \
     build/kwin-browser/delay.o build/kwin-browser/dll.o build/kwin-browser/contracts.o \
     build/kwin-browser/link.o build/kwin-browser/signed.o
@@ -112,6 +126,29 @@ build/kwin-browser/kwin_ff_pair.o: compat/firefox/kwin_ff_pair.c
 build/kwin-browser/kwin_ff_pool.o: compat/firefox/kwin_ff_pool.c
 build/kwin-browser/kwin_ff_thread.o: compat/firefox/kwin_ff_thread.c
 build/kwin-browser/kwin_ff_relay.o: compat/threads/kwin_threads.c compat/threads/kwin_threads.h
+ifeq ($(KWIN_FF_MOZ),1)
+KWIN_FF_OBJ := $(filter-out build/kwin-browser/trio_launcher.o build/kwin-browser/kwin_ff_trio_run.o,$(KWIN_FF_OBJ))
+KWIN_FF_OBJ += build/kwin-browser/quad_launcher.o build/kwin-browser/kwin_ff_moz.o \
+    build/kwin-browser/kwin_ff_quad.o build/kwin-browser/kwin_ff_delay.o
+build/kwin-browser/quad_launcher.o: compat/firefox/launcher.c
+build/kwin-browser/kwin_ff_moz.o: compat/firefox/kwin_ff_moz.c compat/firefox/kwin_ff_moz_imports.inc
+build/kwin-browser/kwin_ff_quad.o: compat/firefox/kwin_ff_quad.c
+build/kwin-browser/kwin_ff_delay.o: compat/firefox/kwin_ff_delay.c compat/firefox/kwin_ff_winmm.h
+ifeq ($(KWIN_FF_EXE),1)
+KWIN_FF_OBJ := $(filter-out build/kwin-browser/quad_launcher.o build/kwin-browser/kwin_ff_quad.o build/kwin-browser/kwin_ff_delay.o,$(KWIN_FF_OBJ))
+KWIN_FF_OBJ += build/kwin-browser/exe_launcher.o build/kwin-browser/kwin_ff_main.o \
+    build/kwin-browser/kwin_ff_exe.o build/kwin-browser/kwin_ff_late.o \
+    build/kwin-browser/kwin_ff_folders.o build/kwin-browser/kwin_ff_childlock.o
+build/kwin-browser/exe_launcher.o: compat/firefox/launcher.c
+build/kwin-browser/kwin_ff_main.o: compat/firefox/kwin_ff_main.c compat/firefox/kwin_ff_main_imports.inc
+build/kwin-browser/kwin_ff_exe.o: compat/firefox/kwin_ff_exe.c
+build/kwin-browser/kwin_ff_late.o: compat/firefox/kwin_ff_late.c compat/firefox/kwin_ff_winmm.h
+build/kwin-browser/kwin_ff_folders.o: compat/firefox/kwin_ff_folders.c
+build/kwin-browser/kwin_ff_childlock.o: compat/firefox/kwin_ff_childlock.c
+$(filter-out build/kwin-browser/signed.o,$(KWIN_FF_OBJ)) build/main.o: private CFLAGS += -DKWIN_FF_EXE_ENABLED -DKWIN_FF_REGISTRY_LATE_ENABLED
+endif
+$(filter-out build/kwin-browser/signed.o,$(KWIN_FF_OBJ)) build/main.o: private CFLAGS += -DKWIN_FF_MOZ_ENABLED
+endif
 $(filter-out build/kwin-browser/signed.o,$(KWIN_FF_OBJ)) build/main.o: private CFLAGS += -DKWIN_FF_TRIO_ENABLED -DKWIN_FF_POOL_ENABLED -DKWIN_FF_WAIT_SCHEDULER
 build/kwin_enter.o: CFLAGS += -DKWIN_THREAD_LAB_ENABLED
 else ifeq ($(KWIN_FF_DUO),1)
@@ -175,7 +212,18 @@ build/kwin-browser/kwin_ff_duo.S.o: compat/firefox/kwin_ff_duo.S compat/firefox/
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -Werror -c $(filter %.S,$^) -o $@
 endif
-ifeq ($(KWIN_FF_TRIO),1)
+ifeq ($(KWIN_FF_MOZ),1)
+ifeq ($(KWIN_FF_EXE),1)
+KWIN_FF_OBJ += build/kwin-browser/kwin_ff_exe.S.o
+build/kwin-browser/kwin_ff_exe.S.o: compat/firefox/kwin_ff_exe.S
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Werror -c $(filter %.S,$^) -o $@
+endif
+KWIN_FF_OBJ += build/kwin-browser/kwin_ff_quad.S.o
+build/kwin-browser/kwin_ff_quad.S.o: compat/firefox/kwin_ff_quad.S
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Werror -c $(filter %.S,$^) -o $@
+else ifeq ($(KWIN_FF_TRIO),1)
 KWIN_FF_OBJ += build/kwin-browser/kwin_ff_trio.S.o
 build/kwin-browser/kwin_ff_trio.S.o: compat/firefox/kwin_ff_trio.S
 	@mkdir -p $(@D)
@@ -187,7 +235,7 @@ OBJ += $(KWIN_FF_OBJ)
 build/kamenos.elf: $(KWIN_FF_OBJ)
 endif
 build/kwin-firefox-mode: kwin-force
-	@[ "$$(cat "$@" 2>/dev/null)" = "$(KWIN_FIREFOX):$(KWIN_FF_LEAF):$(KWIN_FF_DUO):$(KWIN_FF_WORKER):$(KWIN_FF_CRT_WORKER):$(KWIN_FF_TRIO)" ] || printf '%s\n' "$(KWIN_FIREFOX):$(KWIN_FF_LEAF):$(KWIN_FF_DUO):$(KWIN_FF_WORKER):$(KWIN_FF_CRT_WORKER):$(KWIN_FF_TRIO)" > "$@"
+	@[ "$$(cat "$@" 2>/dev/null)" = "$(KWIN_FIREFOX):$(KWIN_FF_LEAF):$(KWIN_FF_DUO):$(KWIN_FF_WORKER):$(KWIN_FF_CRT_WORKER):$(KWIN_FF_TRIO):$(KWIN_FF_MOZ):$(KWIN_FF_EXE)" ] || printf '%s\n' "$(KWIN_FIREFOX):$(KWIN_FF_LEAF):$(KWIN_FF_DUO):$(KWIN_FF_WORKER):$(KWIN_FF_CRT_WORKER):$(KWIN_FF_TRIO):$(KWIN_FF_MOZ):$(KWIN_FF_EXE)" > "$@"
 build/main.o: build/kwin-firefox-mode
 .PHONY: kwin-firefox-iso
 kwin-firefox-iso:
@@ -218,3 +266,13 @@ kwin-firefox-spawn-iso:
 kwin-firefox-trio-iso:
 	$(MAKE) KWIN_FIREFOX=1 KWIN_FF_LEAF=0 KWIN_FF_DUO=0 KWIN_FF_WORKER=0 KWIN_FF_CRT_WORKER=0 KWIN_FF_TRIO=1 build/kamenos.elf build/rootfs.img
 	sh compat/package-probe.sh build/kamenos-win64-trio.iso compat/firefox/kwin-ff-trio.conf
+
+.PHONY: kwin-firefox-moz-iso
+kwin-firefox-moz-iso:
+	$(MAKE) KWIN_FIREFOX=1 KWIN_FF_LEAF=0 KWIN_FF_DUO=0 KWIN_FF_WORKER=0 KWIN_FF_CRT_WORKER=0 KWIN_FF_TRIO=1 KWIN_FF_MOZ=1 build/kamenos.elf build/rootfs.img
+	sh compat/package-probe.sh build/kamenos-win64-moz.iso compat/firefox/kwin-ff-moz.conf
+
+.PHONY: kwin-firefox-exe-iso
+kwin-firefox-exe-iso:
+	$(MAKE) KWIN_FIREFOX=1 KWIN_FF_LEAF=0 KWIN_FF_DUO=0 KWIN_FF_WORKER=0 KWIN_FF_CRT_WORKER=0 KWIN_FF_TRIO=1 KWIN_FF_MOZ=1 KWIN_FF_EXE=1 build/kamenos.elf build/rootfs.img
+	sh compat/package-probe.sh build/kamenos-win64-exe.iso compat/firefox/kwin-ff-exe.conf

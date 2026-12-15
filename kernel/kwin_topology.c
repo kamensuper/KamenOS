@@ -4,6 +4,7 @@
  * https://learn.microsoft.com/windows/win32/api/sysinfoapi/nf-sysinfoapi-getlogicalprocessorinformationex
  * https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-setthreadaffinitymask */
 #include "kwin_topology.h"
+#include "kwin_primary.h"
 enum { CORE=0, NODE=1, CACHE=2, PACKAGE=3, GROUP=4, NODE_EX=6, ALL=0xffff,
        UNIFIED=0, INSN=1, DATA=2, FULLY_ASSOCIATIVE=255, CACHE_MAX=16,
        BAD_HANDLE=6, UNSUPPORTED=50, INVALID=87, SHORT=122, NO_ACCESS=998 };
@@ -204,7 +205,7 @@ bool kwin_topology_call(struct kwin_topology *s,struct kwin_process *p,struct re
     u64 a[12];
     if (!e || !kwin_invoke_args(p->vm,r,e->argc,a)) return false;
     if (e->op==KTO_GetLogicalProcessorInformationEx) return query(s,p,r,a);
-    if (e->op!=KTO_SetThreadAffinityMask || p->active) return false;
+    if (e->op!=KTO_SetThreadAffinityMask || !kwin_primary_lane(p,r)) return false;
     if (a[0]!=UINT64_MAX-1) return error(p,r,BAD_HANDLE);
     if (!a[1] || (a[1]&~s->active)) return error(p,r,INVALID);
     r->rax=s->affinity;
