@@ -1,0 +1,23 @@
+[   0.012] [legacy build] 1.0 starting, firmware: legacy BIOS
+[   0.013] cpu: QEMU Virtual CPU version 2.5+ (AuthenticAMD), tsc 2599 MHz, timer irq alive
+[   0.013] mem: 511 MiB installed, 400 MiB usable, heap 376 MiB
+[   0.013] video: 1280x800, 32 bpp, pitch 5120
+[   0.014] cmdline: ""
+[   0.015] pci: 7 devices
+[   0.016] pci 00:00.0 8086:29c0 Intel - Host bridge
+[   0.016] pci 00:01.0 1234:1111 QEMU - Display controller
+[   0.016] pci 00:02.0 8086:10d3 Intel - Ethernet controller
+[   0.016] pci 00:03.0 1b36:000d Red Hat/QEMU - USB controller
+[   0.016] pci 00:1f.0 8086:2918 Intel - ISA bridge
+[   0.016] pci 00:1f.2 8086:2922 Intel - SATA controller (AHCI)
+[   0.016] pci 00:1f.3 8086:2930 Intel - SMBus controller
+[   0.017] apic: LINT0 set to ExtINT (xapic)
+[   0.018] acpi: rev 0, 5 tables, soft-off available, reset register available
+[   0.019] ps2: no controller in this machine; a keyboard and a pointer can only come from USB
+[   0.022] xhci0: 00:03.0 xHCI 1.00, 8 ports (4 of them USB 3), 64 device slots
+[   0.247] usb: xhci0 port 5: high speed device 0627:0001
+[   0.247] usb:   a keyboard
+[   0.248] usb: 1 keyboard and 0 mice in use; others are picked up when plugged in
+[   0.248] idle: 250 Hz timer tick
+[   0.248] falsfs: mounted [legacy root] from ram0, 21668 of 24576 blocks free
+[   0.299] desktop: started at 1280x800, theme [legacy]

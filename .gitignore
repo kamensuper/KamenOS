@@ -1,0 +1,17 @@
+# Build products and disk images stay local.
+/build/
+*.iso
+*.img
+*.qcow2
+*.vmdk
+*.vdi
+*.o
+*.elf
+__pycache__/
+.env
+.env.*
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
