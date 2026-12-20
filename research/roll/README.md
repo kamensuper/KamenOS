@@ -14,7 +14,7 @@ From this directory, use Python 3.11, GNU Make, Git, an elan-managed Lean toolch
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
-lake exe cache get Mathlib.Analysis.Convex.Mul Mathlib.Analysis.Convex.Jensen Mathlib.Analysis.Calculus.Deriv.MeanValue Mathlib.Analysis.Calculus.Deriv.Pow Mathlib.Tactic.FieldSimp Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring
+make cache
 make all
 ```
 
@@ -27,6 +27,8 @@ With Node.js 18+ and npm, run `npm ci`, `npm test`, then `make model`. Open `out
 Drag or use the arrow keys to orbit. Scroll, pinch or use the zoom buttons for a closer view. **Cutaway** removes a quarter of the winding; **Save GLB** exports the current shape in metres. **Reset** restores the full roll. The slider uses the area law for the wound paper fraction, not the radius fraction. The ideal annulus has 160 radial pitches represented by an edge texture, not 160 separate meshes. The 1.4 mm tube wall, embossed pattern, slit shapes and 104 mm free leader are illustrative. The leader is separate from the winding inventory and the mesh is for visualization, not manufacturing or a cloth simulation.
 
 ## What is checked
+
+After the installations above, `make check` runs the proof audit, Python tests, experiment exports, paper build, viewer build and mesh tests. The repository's root `make test` stays independent of the study toolchains.
 
 - `Roll/Mechanics.lean`: real-valued identities, comparison theorem, convex endpoint reduction, brake interval, affine interpolation and conditional plateau cost ordering. Physical balance and regularity are hypotheses.
 - `Roll/Catalogue.lean`: the finite specification in integers, exhaustive check and weight endpoints. `Roll.lean` converts the strictly ordered cross products to real scores. `Audit.lean` and `audit.py` check dependencies. The only allowed foundations are `propext`, `Classical.choice` and `Quot.sound`.

@@ -1,8 +1,14 @@
 PYTHON ?= python3
 TEX := pdflatex -halt-on-error -interaction=nonstopmode -output-directory=out
 
-.PHONY: all verify test study paper preview model
+.PHONY: all cache check verify test study paper preview model
 all: verify test paper
+
+cache:
+	lake exe cache get $$(awk '/^import Mathlib\./ {print $$2}' Roll.lean Roll/*.lean)
+
+check: all model
+	npm test
 
 verify:
 	lake build
