@@ -26,4 +26,4 @@ model:
 preview: model
 	mkdir -p out/public
 	cp lab.html out/public/index.html
-	$(PYTHON) -m http.server 8765 --bind 0.0.0.0 --directory out/public
+	$(PYTHON) -m http.server 8765 --bind 127.0.0.1 --directory out/public

@@ -22,7 +22,7 @@ make all
 
 ## 3D model
 
-With Node.js 18+ and npm, run `npm ci`, `npm test`, then `make model`. Open `out/public/model.html` in a WebGL 2 browser. The bundle embeds Three.js and generates all textures locally. For a local server, `make preview` serves the model at `http://localhost:8765/model.html` and the original numerical lab at `http://localhost:8765/index.html`. Rebuild and refresh after editing the viewer.
+With Node.js 18+ and npm, run `npm ci`, `npm test`, then `make model`. Open `out/public/model.html` in a WebGL 2 browser. The bundle embeds Three.js and generates all textures locally. `make preview` binds only to loopback, serving the model at `http://127.0.0.1:8765/model.html` and the lab at `http://127.0.0.1:8765/index.html`. Restart the preview and refresh after editing either page.
 
 Drag or use the arrow keys to orbit. Scroll, pinch or use the zoom buttons for a closer view. **Cutaway** removes a quarter of the winding; **Save GLB** exports the current shape in metres. **Reset** restores the full roll. The slider uses the area law for the wound paper fraction, not the radius fraction. The ideal annulus has 160 radial pitches represented by an edge texture, not 160 separate meshes. The 1.4 mm tube wall, embossed pattern, slit shapes and 104 mm free leader are illustrative. The leader is separate from the winding inventory and the mesh is for visualization, not manufacturing or a cloth simulation.
 

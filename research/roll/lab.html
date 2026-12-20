@@ -25,7 +25,7 @@ section,figure,details{padding:22px;background:white;border:1px solid var(--rule
 .toolbar{gap:0;background:var(--paper);border-radius:7px;padding:4px;flex-wrap:nowrap}
 .toolbar button{border-color:transparent;background:transparent;flex:1;padding:6px;min-height:36px;color:var(--muted)}
 .toolbar button[aria-pressed=true]{background:white;border-color:var(--rule);color:var(--teal)}
-.control{display:block;margin-top:16px;font-size:14px;font-weight:550}output{color:var(--teal);font-weight:700}
+.control{display:block;margin-top:16px;font-size:14px;font-weight:550}.value{color:var(--teal);font-weight:700}
 input[type=range]{display:block;width:100%;accent-color:var(--teal);height:24px;margin:3px 0 0;cursor:pointer}
 .hint{margin-top:16px;font-size:13px}.tag{background:var(--green);color:var(--teal);font-size:13px;font-weight:700;padding:5px 10px;border-radius:20px}
 .tag.warn{background:#fbebe4;color:var(--rust)}.status{margin-top:5px;font-size:14px;min-height:21px}
@@ -48,7 +48,7 @@ details{margin-top:16px;font-size:14px}summary{cursor:pointer;font-weight:650;co
 <header><div><div class="kicker">Applied mechanics &nbsp; / &nbsp; 01</div><h1>Roll geometry lab</h1>
 <p>Explore a hypothetical design, not measured performance.</p></div>
 <div class="presets"><button id="reset">Baseline</button><button id="fast">Fast pull</button><button id="compact">Compact</button></div></header>
-<div class="metrics" aria-live="polite">
+<div class="metrics">
 <div class="metric"><span>Material per request</span><b id="score"></b><small id="excess"></small></div>
 <div class="metric"><span>Usable length</span><b id="length"></b><small id="sheets"></small></div>
 <div class="metric"><span>Peak pull bound</span><b id="pull"></b><small id="gate"></small></div>
@@ -57,12 +57,12 @@ details{margin-top:16px;font-size:14px}summary{cursor:pointer;font-weight:650;co
 <div class="grid">
 <section><div class="toolbar" aria-label="Control group"><button id="geometry" aria-pressed="true">Geometry</button><button id="use" aria-pressed="false">Release</button></div>
 <div id="inputs" class="controls"></div><p class="hint" id="hint"></p></section>
-<figure><div class="line"><h2>From core to full roll</h2><span class="tag" id="status"></span></div>
+<figure><div class="line"><h2>From core to full roll</h2><span class="tag" id="status" role="status"></span></div>
 <p class="status" id="reason"></p>
 <div class="legend"><span class="teal">Pull / force limit</span><span class="rust">Coast / pitch</span></div>
 <div class="plot-wrap"><svg id="plot" class="plot" role="img" aria-label="Force and overrun as a percentage of their limits by remaining radius"></svg></div>
 <figcaption>The dashed line is the design limit. The two bounds use opposite extremes of brake friction.</figcaption>
-<label class="control"> <span class="line">Paper remaining <output id="fillValue"></output></span><input id="fill" type="range" min="1" max="100" value="55"></label>
+<label class="control"> <span class="line">Paper remaining <span class="value" id="fillValue" aria-hidden="true"></span></span><input id="fill" type="range" min="1" max="100" value="55"></label>
 <div class="snapshot"><strong id="local"></strong><p id="localSub"></p></div>
 </figure></div>
 <section class="bar"><div><div class="kicker" id="count"></div><h2 id="best"></h2><p id="comparison"></p></div><button id="apply">Use best design</button></section>
@@ -96,16 +96,21 @@ function controls(selected) {
   for (const [key,label,min,max,step,unit] of fields[selected]) {
     const row = document.createElement('label');
     row.className='control';
-    row.innerHTML=`<span class="line">${label}<output id="${key}Value"></output></span>
+    row.innerHTML=`<span class="line">${label}<span class="value" id="${key}Value" aria-hidden="true"></span></span>
       <input id="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${state[key]}">`;
     element('inputs').append(row);
     const input = element(key);
+    function updateValue() {
+      const value = `${key==='speed' ? (state[key]/100).toFixed(2) : state[key]} ${unit}`;
+      text(key+'Value', value);
+      input.setAttribute('aria-valuetext', value);
+    }
     input.oninput = () => {
       state[key] = Number(input.value);
-      text(key+'Value', `${key==='speed' ? (state[key]/100).toFixed(2) : state[key]} ${unit}`);
+      updateValue();
       render();
     };
-    text(key+'Value', `${key==='speed' ? (state[key]/100).toFixed(2) : state[key]} ${unit}`);
+    updateValue();
   }
   text('hint', selected==='geometry' ? 'Each step is a catalogue choice. Change release speed or the cost of slack under Release.' :
     'Speed and slack change the search. Humidity and wrap affect the snapshot only; screening covers the full range.');
@@ -213,7 +218,8 @@ function render() {
   text('coast',`${coast.toFixed(1)} mm`); text('limit',`Limit ${state.pitch} mm`);
   for(const [id,fail] of [['length',usable<24000],['pull',pull>gate],['coast',coast>state.pitch]])
     element(id).parentElement.classList.toggle('warn',fail);
-  text('status',reasons.length?'Outside limits':'Within limits');
+  const summary = reasons.length?'Outside limits':'Within limits';
+  if (element('status').textContent !== summary) text('status',summary);
   element('status').classList.toggle('warn',reasons.length>0);
   text('reason',reasons.length?'Fails: '+reasons.join(' · '):'All service constraints pass in this model.');
   const fill=Number(element('fill').value);
@@ -222,7 +228,9 @@ function render() {
   const gain=Math.exp((.06+.08*humid)*state.angle*Math.PI/180);
   const accel=5.8+state.gauge*(state.speed/100)**2/(2*Math.PI*radius**2);
   const force=gain*(state.brake/radius+accel*1e-6*moment(state,radius)/radius**2);
-  text('fillValue',`${fill}% · ${radius.toFixed(1)} mm radius`);
+  const remaining = `${fill}% · ${radius.toFixed(1)} mm radius`;
+  text('fillValue',remaining);
+  element('fill').setAttribute('aria-valuetext', remaining);
   text('local',`Snapshot: ${force.toFixed(3)} N pull · ${(bounds(state,radius).coast*.9).toFixed(1)} mm coast bound`);
   text('localSub',`Nominal brake · ${state.humidity}% RH · ${state.angle}° wrap · ${(state.speed/100).toFixed(2)} m/s · ${(0.006*state.gauge*(1-.25*humid)).toFixed(2)} N tear strength`);
   plot(result,radius);brakeWindow(result);search();
