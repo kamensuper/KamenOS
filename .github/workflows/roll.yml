@@ -32,6 +32,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends elan lmodern texlive-latex-extra texlive-fonts-recommended
           python -m pip install -r requirements.txt
           npm ci
+      - name: Install headless Chromium for the offline viewer test
+        run: npx playwright install --with-deps --only-shell chromium
       - name: Fetch imported Mathlib modules
         run: make cache
       - name: Audit proofs, run tests and build paper and viewer

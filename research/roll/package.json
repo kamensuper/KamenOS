@@ -4,12 +4,15 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test model.test.mjs"
+    "test": "node --test model.test.mjs",
+    "test:viewer": "npm run build && node --test viewer.test.mjs"
   },
   "dependencies": {
     "three": "0.180.0"
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright": "1.66.1"
   }
 }

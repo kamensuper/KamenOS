@@ -22,13 +22,15 @@ make all
 
 ## 3D model
 
-With Node.js 18+ and npm, run `npm ci`, `npm test`, then `make model`. Open `out/public/model.html` in a WebGL 2 browser. The bundle embeds Three.js and generates all textures locally. `make preview` binds only to loopback, serving the model at `http://127.0.0.1:8765/model.html` and the lab at `http://127.0.0.1:8765/index.html`. Restart the preview and refresh after editing either page.
+With Node.js 22 and npm, run `npm ci`, `npm test`, then `make model`. Open `out/public/model.html` in a WebGL 2 browser. The bundle embeds Three.js and generates all textures locally. `make preview` binds only to loopback, serving the model at `http://127.0.0.1:8765/model.html` and the lab at `http://127.0.0.1:8765/index.html`. Restart the preview and refresh after editing either page.
+
+For the browser regression, install Chromium once with `npx playwright install --with-deps --only-shell chromium`, then run `npm run test:viewer`. This rebuilds the bundle and opens it offline with software WebGL, without a preview server. The test checks keyboard orbit, fill, cutaway and reset, then verifies both full and half-full cutaway downloads using the Khronos glTF validator and checks their dimensions, parts and embedded textures.
 
 Drag or use the arrow keys to orbit. Scroll, pinch or use the zoom buttons for a closer view. **Cutaway** removes a quarter of the winding; **Save GLB** exports the current shape in metres. **Reset** restores the full roll. The slider uses the area law for the wound paper fraction, not the radius fraction. The ideal annulus has 160 radial pitches represented by an edge texture, not 160 separate meshes. The 1.4 mm tube wall, embossed pattern, slit shapes and 104 mm free leader are illustrative. The leader is separate from the winding inventory and the mesh is for visualization, not manufacturing or a cloth simulation.
 
 ## What is checked
 
-After the installations above, `make check` runs the proof audit, Python tests, experiment exports, paper build, viewer build and mesh tests. The repository's root `make test` stays independent of the study toolchains.
+After the installations above, `make check` runs `make all` (proofs, Python tests, experiment exports and paper), the mesh tests and the browser regression. The roll PR workflow runs this same command. `make all` alone needs neither Node nor Chromium. The repository's root `make test` stays independent of the study toolchains.
 
 - `Roll/Mechanics.lean`: real-valued identities, comparison theorem, convex endpoint reduction, brake interval, affine interpolation and conditional plateau cost ordering. Physical balance and regularity are hypotheses.
 - `Roll/Catalogue.lean`: the finite specification in integers, exhaustive check and weight endpoints. `Roll.lean` converts the strictly ordered cross products to real scores. `Audit.lean` and `audit.py` check dependencies. The only allowed foundations are `propext`, `Classical.choice` and `Quot.sound`.

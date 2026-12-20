@@ -7,8 +7,9 @@ all: verify test paper
 cache:
 	lake exe cache get $$(awk '/^import Mathlib\./ {print $$2}' Roll.lean Roll/*.lean)
 
-check: all model
+check: all
 	npm test
+	npm run test:viewer
 
 verify:
 	lake build
