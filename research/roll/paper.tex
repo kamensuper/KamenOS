@@ -225,4 +225,27 @@ Entry points in namespace \lean{Roll}& Scope\\\midrule
 \bibitem{lin} B. Lin et al., Humidity influence on mechanics of paper materials: joint numerical and experimental study on fiber and fiber network scale. \emph{Cellulose} 29 (2022), 1129--1148. \href{https://doi.org/10.1007/s10570-021-04355-y}{doi:10.1007/s10570-021-04355-y}.
 \bibitem{kawa} N. Kawashima, J. Sato and T. Yamauchi, Paper friction at the various measuring conditions: effect of relative humidity. \emph{Sen'i Gakkaishi} 64 (2008), 336--339. \href{https://doi.org/10.2115/fiber.64.336}{doi:10.2115/fiber.64.336}.
 \end{thebibliography}\endgroup
+\newpage
+\appendix
+\section{Why does the winner look like a normal roll?}
+Every candidate is cylindrical. We chose dimensions, tear spacing and a holder brake, not a new shape. Below, both end views and strips use the same scale. Dashes are perforations. The orange part is the extra paper taken to meet a \textbf{300 mm request} using whole sheets.
+
+\begin{center}
+\includegraphics[width=\linewidth]{out/comparison.pdf}
+\end{center}
+\tagline{What is visible.} \href{https://www.torkglobal.com/us/en/product/toilet-paper/refills/conventional-toilet-paper/2465100}{Tork 2465100, manufacturer specifications} give a 4.40 in diameter, 1.65 in bore, 4 in width and 400 sheets of 3.75 in (38.10 m). This is one example, not an average. The model has 402 shorter sheets (32.16 m), a 100 mm width and a 32 mm \emph{outside} core diameter. The pictured 29.2 mm bore assumes the viewer's illustrative 1.4 mm wall; fit is not guaranteed.
+
+\tagline{Change just the tear spacing.} A 340 mm request reverses the picture: 400 mm versus 381 mm. For uniform 180--480 mm requests, the mean taken falls from 376.714 to 368 mm when pitch goes from 95.25 to 80 mm. Holding the winning stock, radii and brake fixed, $J$ falls from 1,066.32 to 1,040.79 mg (2.39\%). This is a model comparison, \emph{not} measured savings versus Tork. It assumes the same tear strength and no penalty for more seams.
+
+\tagline{Why not make it larger?} Hold the 16 mm core radius, 200 $\mu$m stock, 80 mm pitch and 6 mN m brake fixed. A larger roll dilutes the core cost but can coast too far.
+\begin{center}\small
+\begin{tabular}{@{}rrrrl@{}}\toprule
+Radius (mm)&Usable (m)&Coast bound (mm)&$J$ (mg/request)&Decision\\\midrule
+44&26.32&54.45&1,057.48&Higher cost\\
+48&32.16&70.34&1,040.79&Catalogue minimum\\
+50&35.20&79.35&1,037.88&Passes, not on grid\\
+52&38.40&89.13&1,035.55&Fails 80 mm coast limit\\\bottomrule
+\end{tabular}
+\end{center}
+\tagline{Proof and counterexample.} Lean checks 2,835 tuples, including all seven brake choices. Of 293 feasible ones, the best rival is $(20,52,200,80,8)$ at 1,051.961 mg (rounded). For positive denominators, $a/b<c/d$ iff $ad<bc$: \lean{Roll.margin} proves the winner beats every rival by more than 11.17 mg without rounding. \lean{Roll.off\_grid} proves that adding even the 50 mm option defeats the winner. No general superiority over commercial rolls follows.
 \end{document}

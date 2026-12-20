@@ -21,3 +21,8 @@ import Roll
 #print axioms Roll.best_valid
 #print axioms Roll.unique_best
 #print axioms Roll.optimum
+#print axioms Roll.ranking
+#print axioms Roll.exact_score
+#print axioms Roll.best_score
+#print axioms Roll.margin
+#print axioms Roll.off_grid

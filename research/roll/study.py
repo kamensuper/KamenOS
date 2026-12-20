@@ -1,9 +1,12 @@
 """Reproduce the roll study. Run main to export the finite search, sensitivity
-table, alternative solver checks, synthetic draws and paper figures to out/.
+table, solver checks, synthetic draws and figures. comparison draws the product
+and model to scale and exports controlled changes to the winning design.
 """
 
 import csv
 import json
+from dataclasses import replace
+from fractions import Fraction
 from itertools import product
 from math import sqrt
 from pathlib import Path
@@ -11,9 +14,10 @@ from pathlib import Path
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from matplotlib.patches import Circle, Rectangle
 import numpy as np
 
-from design import SCENARIOS, catalogue, continuous, frontier, inertia, loss_range
+from design import SCENARIOS, catalogue, continuous, evaluate, frontier, inertia, loss_range
 from dynamics import coast_space, coast_time, sample
 
 
@@ -95,6 +99,44 @@ def figures(rows, pareto, winner, switch):
     plt.close(fig)
 
 
+def comparison(winner):
+    """Tork 2465100 nominal dimensions (source in paper); no product score."""
+    roll = winner.design
+    reference_pitch = Fraction(381, 4)
+    variants = [('winner', winner), ('pitch only', evaluate(replace(roll, pitch=reference_pitch))),
+                *[(f'radius {radius}', evaluate(replace(roll, outer=radius)))
+                  for radius in (44, 50, 52)],
+                ('stronger brake', evaluate(replace(roll, brake=8)))]
+    write_table('comparison.csv', [dict(case=label, **record(row), exact_mg=str(row.score))
+                                   for label, row in variants])
+
+    fig, axis = plt.subplots(figsize=(7.2, 3.55))
+    fig.subplots_adjust(0, 0, 1, 1)
+    axis.set(xlim=(-153, 445), ylim=(-81, 213), aspect='equal')
+    axis.axis('off')
+    for center, name, diameter, bore, width, pitch, color in [
+            (128, 'Tork 2465100', 111.76, 41.91, 101.6, float(reference_pitch), BLUE),
+            (-12, 'Catalogue winner', 2 * roll.outer, 2 * (roll.core - 1.4), 100, roll.pitch, TEAL)]:
+        length = 4 * pitch
+        axis.add_patch(Circle((-83, center), diameter / 2, facecolor=color, alpha=.10))
+        axis.add_patch(Circle((-83, center), diameter / 2, fill=False, edgecolor=color))
+        axis.add_patch(Circle((-83, center), bore / 2, facecolor='white', edgecolor=color))
+        axis.text(-83, center + diameter / 2 + 11, f'Ø {diameter:g} mm', ha='center', color=color)
+        axis.text(0, center + width / 2 + 14, name, color=color, weight='bold', fontsize=11)
+        axis.text(length, center + width / 2 + 14, f'4 sheets  /  {length:g} mm', ha='right', color=color)
+        bottom = center - width / 2
+        axis.add_patch(Rectangle((0, bottom), 300, width, facecolor=color, alpha=.10))
+        axis.add_patch(Rectangle((300, bottom), length - 300, width, facecolor='#f8ddd1'))
+        axis.add_patch(Rectangle((0, bottom), length, width, fill=False, edgecolor=color))
+        for index in range(1, 4):
+            axis.vlines(index * pitch, bottom, bottom + width, color=color, linestyle=(0, (3, 2)), lw=1)
+        axis.vlines(300, bottom, bottom + width, color=RUST, lw=1)
+        axis.text(pitch / 2, center, f'{pitch:g} mm', ha='center', va='center', color=color, fontsize=8)
+        axis.text(length + 9, center, f'+{length - 300:g} mm', va='center', color=RUST, weight='bold')
+    fig.savefig(OUT / 'comparison.pdf')
+    plt.close(fig)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     all_rows = catalogue()
@@ -116,6 +158,7 @@ def main():
     draws = [sample(winner.design, stress=stress) for stress in (False, True)]
     write_table('synthetic.csv', draws)
     figures(rows, pareto, winner, switch)
+    comparison(winner)
     summary = dict(total=len(all_rows), feasible=len(rows), pareto=len(pareto),
                    winner=record(winner), runner=record(rows[1]), weight=[str(lower), str(switch)],
                    relaxed=record(relaxed[0]), accepted_plateaus=len(relaxed),

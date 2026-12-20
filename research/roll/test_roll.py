@@ -1,9 +1,10 @@
 """Regression checks for the independent implementations in the roll study.
-Run unittest to check the design screen, plateau reduction and ODE solvers.
+Run unittest to check the design screen, comparisons, plateau reduction and ODE solvers.
 """
 
 import math
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 from design import Design, catalogue, continuous, evaluate, frontier, loss_range, mean_request
@@ -23,9 +24,27 @@ class RollTests(unittest.TestCase):
         self.assertEqual(len(self.good), 293)
         self.assertEqual(self.winner.design, Design(16, 48, 200, 80, 6))
         self.assertEqual(self.winner.score, Fraction(51073853034688, 49072265625))
-        self.assertGreater(self.good[1].score, self.winner.score)
+        self.assertEqual(self.good[1].design, Design(20, 52, 200, 80, 8))
+        self.assertEqual(self.good[1].score, Fraction(7545557361035337, 7172851562500))
+        self.assertGreater(self.good[1].score - self.winner.score, Fraction(1117, 100))
         self.assertEqual(self.winner.usable, 402 * 80)
         self.assertEqual(self.winner.pull, Fraction(4701, 8000))
+
+    def test_controlled_comparisons(self):
+        roll = self.winner.design
+        longer = evaluate(replace(roll, pitch=Fraction(381, 4)))
+        self.assertTrue(longer.feasible)
+        self.assertEqual(longer.request, Fraction(301371, 800))
+        self.assertEqual(longer.usable, 337 * longer.design.pitch)
+        self.assertEqual(longer.coast, self.winner.coast)
+        self.assertAlmostEqual(float(1 - self.winner.score / longer.score), .02394666337)
+        between = evaluate(replace(roll, outer=50))
+        self.assertNotIn(between.design, [row.design for row in self.rows])
+        self.assertTrue(between.feasible)
+        self.assertEqual(between.score, Fraction(222981231845310003, 214843750000000))
+        self.assertLess(between.score, self.winner.score)
+        self.assertGreater(evaluate(replace(roll, outer=52)).coast, roll.pitch)
+        self.assertGreater(evaluate(replace(roll, brake=8)).pull, self.winner.gate)
 
     def test_preferences(self):
         self.assertEqual(loss_range(self.good, self.winner),

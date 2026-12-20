@@ -1,5 +1,6 @@
 /-! Exact catalogue for the roll study. `feasible` screens designs, `cost` stores
-the numerator and denominator in common units, `unique_best` verifies the optimum. -/
+the numerator and denominator in common units, and `unique_best` verifies the
+optimum. `ranking` identifies the next feasible score and tests an omitted size. -/
 
 namespace Roll
 
@@ -60,6 +61,10 @@ def best : Design := ⟨16, 48, 200, 80, 6⟩
 
 def compact : Design := ⟨16, 44, 200, 80, 6⟩
 
+def runnerUp : Design := ⟨20, 52, 200, 80, 8⟩
+
+def betweenSizes : Design := { best with outer := 50 }
+
 def compares (left right : Design) (num den : Nat) : Bool :=
   let first := left.weighted num den
   let second := right.weighted num den
@@ -89,6 +94,13 @@ theorem counts : catalogue.length = 2835 ∧ (catalogue.filter Design.feasible).
   decide +kernel
 
 theorem best_valid : best ∈ catalogue ∧ best.feasible = true ∧ 0 < best.cost.2 := by
+  decide +kernel
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 12000 in
+theorem ranking : runnerUp ∈ catalogue ∧ runnerUp ≠ best ∧ runnerUp.feasible = true ∧
+    betweenSizes ∉ catalogue ∧ betweenSizes.feasible = true ∧
+    catalogue.all (fun roll => !roll.feasible || roll == best || compares runnerUp roll 1 4) = true := by
   decide +kernel
 
 theorem unique_best (roll : Design) (listed : roll ∈ catalogue)

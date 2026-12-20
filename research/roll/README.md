@@ -2,6 +2,10 @@
 
 This standalone study does not modify the OS or its build. It asks which braked roll uses the least material **under a declared service brief**. The nominal catalogue answer is 48 mm full radius, 16 mm core radius, 200 µm packed thickness, 80 mm sheet pitch and 6 mN·m brake. It is not a measured product recommendation. Read `paper.tex` (or `out/paper.pdf` in the release archive) for the assumptions and limitations.
 
+## What changes compared with a conventional roll?
+
+Every candidate is a cylinder. Appendix A compares the end view and four sheets to one commercial example, not an industry average. It also shows how **changing only the radius from 48 to 50 mm beats the catalogue winner**. The 4 mm grid skips 50 mm. `Roll.margin` proves the original feasible rivals cost over 11.17 mg more per request; `Roll.off_grid` proves the counterexample. Run `make study` for `out/comparison.csv` and the scale drawing in `out/comparison.pdf`. The pitch-only row borrows a 95.25 mm pitch, not the product's unknown stock or brake properties.
+
 ## Reproduce
 
 From this directory, use Python 3.11, GNU Make, Git, an elan-managed Lean toolchain, and pdfLaTeX with Latin Modern, recommended fonts and LaTeX extra packages. The recorded run used Linux x86-64, TeX Live 2022 and the package versions in `requirements.txt`. The initial Lean build needs network access and several GB of disk. The Lake manifest and `lean-toolchain` pin Mathlib and Lean.
@@ -14,7 +18,7 @@ lake exe cache get Mathlib.Analysis.Convex.Mul Mathlib.Analysis.Convex.Jensen Ma
 make all
 ```
 
-`make verify` builds the proofs and inspects every named study theorem with `#print axioms`. `make test` runs six regression tests. `make study` regenerates the tables, JSON and figures without TeX; `make paper` also runs two TeX passes. Compare values rather than PDF bytes (timestamps and font metadata can vary). Open `lab.html` directly for the offline plots and catalogue search.
+`make verify` builds the proofs and inspects every named study theorem with `#print axioms`. `make test` runs the Python regression tests. `make study` regenerates the tables, JSON and figures without TeX; `make paper` also runs two TeX passes. Compare values rather than PDF bytes (timestamps and font metadata can vary). Open `lab.html` directly for the offline plots and catalogue search.
 
 ## 3D model
 
