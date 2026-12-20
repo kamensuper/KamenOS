@@ -1,0 +1,228 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.9in,headheight=14pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,graphicx,xcolor,fancyhdr,titlesec}
+\usepackage[colorlinks=true,allcolors=teal]{hyperref}
+\definecolor{ink}{HTML}{203557}
+\definecolor{sea}{HTML}{007468}
+\definecolor{clay}{HTML}{B94A27}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small\sffamily\color{sea} APPLIED MECHANICS \quad / \quad DESIGN STUDY 01}
+\rhead{\small\sffamily\color{ink} Roll geometry \quad\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\titleformat{\section}{\Large\sffamily\bfseries\color{ink}}{\thesection}{.65em}{}
+\titleformat{\subsection}{\large\sffamily\bfseries\color{sea}}{\thesubsection}{.5em}{}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\newcommand{\tagline}[1]{\textsf{\textbf{\color{sea}#1}}}
+\newcommand{\assume}{\textsf{\textbf{\color{clay}Assumption.}}\ }
+\newcommand{\lean}[1]{\texttt{\small #1}}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\avg}{\overline{Q}}
+\newcommand{\hi}{\mathrm{hi}}
+\newcommand{\lo}{\mathrm{lo}}
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\begin{document}
+{\color{sea}\sffamily Research report \quad / \quad 20 December 2026 \quad / \quad Model study, no experimental data}\par
+\vspace{0.12in}
+{\fontsize{27}{30}\selectfont\bfseries\sffamily\color{ink} How large should a toilet paper roll be?\par}
+{\large\sffamily\color{ink} Variable inertia, accidental payout and a verified design decision\par}
+\vspace{0.1in}
+\tagline{Abstract.} A larger roll spreads the cost of a core across more uses, but its angular momentum can dispense unwanted paper. We model a tangentially pulled, braked, variable-mass annulus. A comparison theorem bounds free payout even as the radius shrinks. Convexity reduces force and payout screening to two radii. For a declared service specification we prove a unique least-input design in a catalogue of 2,835 configurations, and independently simulate depletion. A second calculation permits continuously adjustable diameter and braking. The optima differ. No universal dimensions, user preferences or material constants are inferred from these calculations.
+
+\section{Decision and scope}
+\begin{center}
+\begin{tabular}{@{}lrr@{}}\toprule
+&\textbf{Catalogue: Lean checked}&\textbf{Continuous sizing: numerical}\\\midrule
+Outside diameter &96 mm&109.936 mm\\
+Core outside diameter &32 mm&32 mm\\
+Effective radial pitch per turn &0.200 mm&0.200 mm\\
+Distance between tear lines &80 mm&80 mm\\
+Nominal resisting torque &6.000 mN m&7.88945 mN m\\
+Complete sheets / usable length &402 / 32.16 m&543 / 43.44 m\\
+Maximum pull allowance used &0.5876 / 0.750 N&0.750 / 0.750 N\\
+Coast allowance used &70.34 / 80 mm&79.93 / 80 mm\\
+Input score &1.04079 g/request&1.01690 g/request\\\bottomrule
+\end{tabular}
+\end{center}
+\tagline{Interpretation.} Start a prototype comparison with the catalogue winner, not the exact boundary point. The latter saves only 2.30\% in the chosen score and uses all of the allowed pull force. Its rounded diameter and brake setting need not even be feasible. The catalogue winner leaves 0.1624 N of force and 9.66 mm of overrun margin relative to the design limits, not guaranteed tolerances to all errors.
+
+\tagline{What is optimized?} Require minimum usable length, pullability, resistance to premature breakage, easy intentional detachment and at most one pitch of free coast. Among compliant designs, minimize material input for fixed useful service. Also report the trade-offs without assigning a monetary cost to force. A wider roll, different core standard, sheet count preference, strength target or demand distribution defines a different problem. Section 6 demonstrates a change of winner from changing just one preference.
+
+\tagline{Evidence.} All dimensional inputs below are hypothetical design choices. The literature motivates mechanisms, not their coefficients. ``Verified'' refers to explicit Lean statements, not a physical product, the simulations or the entire chain of model selection. This report offers a derivation and reproducible benchmark, not a claim of priority.
+
+\newpage
+\section{From geometry to a pull force}
+Use SI units in Sections 2--3. Let $R$ be full radius, $c$ the outside radius of a thin core, $r$ the instantaneous wound radius, $t$ the packed thickness, $\lambda$ the mass per length and $I_c$ the core plus rotating fixture inertia. $x$ increases with payout; $v=\dot x\ge0$, $a=\dot v$. The shaft is fixed in space.
+
+\assume Axisymmetry, constant radial build, constant width, no slip at departure, negligible elastic storage and no eccentricity. The annulus is a continuum approximation, not an exact Archimedean spiral. Balancing cross-sectional area and integrating the mass of rings gives
+\begin{align}
+ L(r)&=\pi(r^2-c^2)/t, & r^2&=R^2-tx/\pi, &\dot r&=-kv/r,\quad k=t/(2\pi),\\
+ I(r)&=I_c+\frac{\lambda L(r)}2(r^2+c^2)=K r^4+B, & K&=\frac{\pi\lambda}{2t},& B&=I_c-Kc^4.
+\end{align}
+These formulas have units of length and mass times length squared. At fixed $R,c,\lambda$, thicker winding reduces both length and paper inertia. If instead $\lambda\propto t$, inertia at fixed radii is independent of thickness. Confusing those two experiments reverses some design intuitions.
+
+\subsection{Angular momentum crosses the boundary}
+The paper exits tangentially with specific angular momentum $r^2\omega$, where $\omega=v/r$. Let $T$ be the web force at departure, $\tau$ a resisting torque. Angular momentum balance about the shaft for the decreasing roll gives
+\[
+ \frac{d}{dt_{\rm clock}}(I\omega)=rT-\tau-\lambda v r^2\omega,
+ \qquad \dot I=-\lambda v r^2,\qquad I\dot\omega=rT-\tau .
+\]
+The transport term cancels $\dot I\omega$; simply setting the first derivative to the external torque double-counts unwinding. Differentiating $v=r\omega$ gives
+\begin{equation}
+ T=\frac{\tau}{r}+\frac{I(r)}{r^2}\left(a+\frac{kv^2}{r^2}\right).
+ \label{eq:force}
+\end{equation}
+The second contribution need not vanish at constant web speed: the smaller roll spins faster. Conversely at fixed angular speed the web slows. This is a taut-web equation, not a model of compressive force in a slack strip.
+
+\subsection{Pull angle is not automatically a torque penalty}
+A freely departing strip changes its tangency point with the pull direction. Its moment arm remains $r$ for in-plane pulling. A force constrained to act at a fixed rim point an angle $\phi$ away from the tangent would instead supply $rF\cos\phi$; that is a different fixture. Here an optional stationary guide redirects the strip by $\theta$ after tangency. Under sliding Coulomb contact, balancing an element gives $dT=\mu T\,d\theta$, hence $F=T\exp(\mu\theta)$ on the hand side. We do not multiply by another cosine. Out-of-plane pulls, edge tearing and bearing loads that change with direction require additional data.
+
+\newpage
+\section{A stopping theorem and a two-point screen}
+\assume After release the strip can leave freely. Net torque is retarding, at least $\tau_- >0$, and static friction holds at rest. There is no imposed end velocity. Slack is not necessarily discarded. Let $s$ be post-release payout, $r_0$ the release radius, $v_0$ the release speed and $y=\omega^2$. Until first rest or exhaustion, $\dot s=r\omega>0$ and
+\begin{equation}
+ \frac{dy}{ds}=-\frac{2\tau(s)}{I(r(s))r(s)},\qquad r(s)^2=r_0^2-2ks.
+\end{equation}
+For constant torque, the exact stopping root $r_f$ satisfies
+\[ (v_0/r_0)^2=\frac{2\tau}{k}\int_{r_f}^{r_0}\frac{du}{Ku^4+B},\qquad
+ s_f=(r_0^2-r_f^2)/(2k). \]
+If the right side at $c$ is too small, the paper runs out before rest. For $B=0$ the solution is $r_f=[r_0^{-3}+3Kk(v_0/r_0)^2/(2\tau)]^{-1/3}$, clipped below by $c$.
+
+\tagline{Proposition 1 (comparison).} For positive inertia increasing with radius, any such payout satisfies
+\begin{equation}
+ s_f\le\min\left\{L(r_0),\ D_0(r_0)\right\},\qquad D_0(r)=\frac{I(r)v_0^2}{2\tau_-r} .
+ \label{eq:bound}
+\end{equation}
+Indeed $I(r)r\le I(r_0)r_0$ so $y$ decreases at least as fast as the constant initial-rate comparison line. Apply the mean value theorem and $y(s_f)\ge0$. The line's intercept is $D_0$. For $v_0=0$ the rest assumption gives zero. The frozen-radius formula is therefore an upper bound, not an equality. It grows as $r^3$ when paper dominates. A finite initial angular momentum by itself does not determine payout: the brake matters.
+
+\tagline{Proposition 2 (endpoints).} Suppose $K,B\ge0$, $v\le V$, $a+kv^2/r^2\le A$, $\tau\in[\beta_-b,\beta_+b]$ and guide gain $\le G$. Then over $c\le r\le R$ it suffices to test both endpoints of
+\[
+ P(r)=G\,[\beta_+ b/r + A(Kr^2+B/r^2)],\qquad
+ D(r)=\frac{V^2}{2\beta_- b}(Kr^3+B/r).
+\]
+Both are nonnegative combinations of convex powers on $(0,\infty)$, hence lie below their endpoint maxima. These are exact maxima of the envelopes, not necessarily achievable loads. The core limit ignores exhaustion, conservatively. If $B<0$, do not reuse the proof: also test interior roots of $2AKr^4-\beta_+br-2AB=0$ for $P$; $D$ is then increasing.
+
+\tagline{Brake interval.} For hand limit $F_*$ and allowed coast $d$, the envelope passes exactly when
+\begin{equation}
+ \max_{r=c,R}\frac{V^2 I(r)}{2\beta_-dr}\ \le b\le\
+ \min_{r=c,R}\frac{r F_*/G-A I(r)/r}{\beta_+}.\label{eq:brake}
+\end{equation}
+Intersect with the hardware range. Empty intersection means a stronger brake alone cannot solve both failures. This is an envelope decision, not a necessary condition for physical success.
+
+\newpage
+\section{A fully specified hypothetical service brief}
+\assume Width is fixed at 100 mm. Core mass scales with circumference, $m_c=600c$ mg when $c$ is in mm, and $I_c=m_c c^2$; fixture inertia is zero. For $t_\mu$ in $\mu$m let $\lambda=0.012t_\mu$ mg/mm. At 200 $\mu$m this implies 24 g/m$^2$. This coupling is a stock family assumption, not a caliper-to-strength law. Stocks are assumed equally adequate for cleaning at the requested length. If thin stock doubles the amount required, the optimization is invalid.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}\toprule
+Variable & Catalogue or specification \\\midrule
+Core $c$; full $R$ (mm)& $16,20,24$; $44,48,\ldots,76$\\
+Gauge $t_\mu$; longitudinal pitch $p$ (mm)& $200,250,300$; $80,90,100,110,120$\\
+Nominal brake $b$ (mN m)& $4,6,8,10,12,14,16$; actual multiplier $[0.9,1.1]$\\
+Hand kinematics & $0\le v\le0.60$ m/s; $0\le a\le5.8$ m/s$^2$\\
+Guide wrap; relative humidity & $0\le\theta\le\pi/2$; $30\%\le H\le80\%$\\
+Service limits & $Np\ge24$ m; at most six sheets per request\\
+Pull, tear and coast & $F\le1.10$ N; tear $\le1.65$ N; $D\le p$\\\bottomrule
+\end{tabular}
+\end{center}
+
+\tagline{Strength and humidity.} Let $h=(H-30\%)/50\%$. Assume intact axial capacity $S=0.012 t_\mu(1-0.25h)$ N, residual perforation fraction $1/2$ and guide coefficient $\mu=0.06+0.08h$. Demand $1.2F\le S/2$ on withdrawal and $S/2\le1.65$ N for intentional separation with the roll held. This assumes a deliberate grip or clamp localizing the tear and ignores fatigue and random weak links. The model does not promise a one-handed tear against the freely turning brake. Humidity influences bonding and paper friction in the literature \cite{lin,kawa}, but the signs, slopes and transfer to the chosen guide require measurement. Cut pattern across the strip affects strength \cite{vieira}; it is distinct from the distance $p$ between successive lines.
+
+\tagline{Robust reduction.} Wet strength governs withdrawal, dry strength detachment. The dry test rejects $300\,\mu$m. The withdrawal limit is $F_*=\min(1.10,0.00375 t_\mu)$ N. Use $G=1.25>\exp(0.14\pi/2)$ and $A=6$ m/s$^2$. Indeed, $5.8+0.0003(0.60)^2/(2\pi\,0.016^2)<6$. These rounded envelopes are the specification. In mg and mm, $K=6\pi$ and $B=c^3(600-6\pi c)>0$ for all three cores. In these units $P=1.25(1.1b/r+6\cdot10^{-6} I/r^2)$ N and $D=I/(5000rb)$ mm at $V=0.60$. The brake represents a preloaded clutch, not a freely turning, weight-loaded spindle.
+
+\tagline{Failure of positive drag.} A hanging length $\ell$ can contribute up to $\lambda g\ell r$ of driving torque. For a known $\ell\le\ell_{\max}$ subtract $\lambda g\ell_{\max}R$ from the minimum brake for a conservative coast calculation. At or below zero net resistance the stopping guarantee disappears; the tail can grow and self-feed. The benchmark omits this term and assumes controlled release. Bearing friction, stiction, guide drag in slack and gravitational feed must be measured separately.
+
+\newpage
+\section{Waste, preferences and continuous optimization}
+\assume Desired length $X$ is uniform on $[l,u]=[180,480]$ mm. The user takes $Q=p\lceil X/p\rceil$. By summing indicators of reaching sheet $j+1$,
+\begin{equation}
+\avg=\frac{p}{u-l}\sum_{j=0}^{\lceil u/p\rceil-1}(u-\max(l,jp))_+ .
+\end{equation}
+At $p=80,90,100,110,120$ mm, $\avg=368,378,380,385,384$ mm. The last reversal shows why simply minimizing pitch is not a proof. A six-sheet cap enforces $p\ge80$ mm. More lines might introduce defects; the deterministic strength screen does not model that hazard.
+
+\tagline{Mass accounting.} Let $N=\lfloor L(R)/p\rfloor$, $U=Np$, $M=m_c+\lambda L(R)$, $D_*=\max(D(c),D(R))$. Charge all core and end trim, and a chosen fraction $\rho$ of the worst possible coast length to each request:
+\begin{equation}
+ J_\rho=\frac{M}{U}(\avg+\rho D_*),\qquad W_\rho=J_\rho-\lambda_{200}\,\mathbb E X.\label{eq:objective}
+\end{equation}
+Use $\rho=1/4$ unless specified. This is a long-run material budget with pooled remaining sheets, not a measured expectation; it permits partial-length slack loss. The common useful reference is $2.4\cdot330=792$ mg. Minimizing $W$ and $J$ is equivalent. At the winner, $W=248.79$ mg of modeled excess: $91.20$ mg from rounding, $42.20$ mg from charged slack, and about $115.39$ mg from core and trim. Do not interpret this as collected waste. Reuse of slack, entire-sheet discard and unusable remnants between requests would need a different inventory model.
+
+\subsection{Removing two continuous search dimensions}
+Retain the three stock and five pitch options and three cores. Allow $R\in[44,76]$ mm and $b\in[4,16]$ mN m. For fixed geometry, $J_\rho$ decreases with $b$ when $\rho>0$; use the largest permitted brake $b_*(R)$ from (\ref{eq:brake}) and the hardware cap. At fixed $N$, the best radius is its left endpoint if feasible. Here is the argument for this particular domain.
+
+Write $H(r)=I(r)/r$, $E(r)=I(r)/r^2$. For $r\ge44$, $Kr^4>B$ (even $600\cdot24^3<18\cdot44^4$), so both $H,E$ increase, and $H(44)>H(c)$ for each core. Thus the governing drift is proportional to $H(R)/b_*$. For constant caps the ratio increases. For the full-radius cap $b_R$ one has $b_R/H(R)=(F_*/(GE(R))-A)/\beta_+$ in consistent units, decreasing. Taking the tightest cap preserves monotonicity wherever feasible. Also $b_R$ is concave since $H$ is convex and $b_R(44)>4$ for all surviving stocks. Hence the hardware floor cannot first become feasible later. The drift test cannot recover either. With $U$ constant, $M$ strictly increases, proving the assertion. Test only
+\[ R_N=\max\{44,\sqrt{c^2+Npt_\mu/(1000\pi_0)}\} \]
+for attainable counts meeting capacity. This is a finite reduction, not a gradient search. Evaluation of the roots and ordering in this extension is floating point, not a Lean certificate.
+
+\newpage
+\section{Results and sensitivity}
+\tagline{Certified discrete decision.} Use $\pi_0=3927/1250$ in the catalogue to make material and length accounting rational. It is a specified approximation, not an assertion about $\pi$. Of 2,835 configurations, 293 pass. The unique least cost is $51073853034688/49072265625$ mg. The next is $1{,}051.961$ mg at $(c,R,t_\mu,p,b)=(20,52,200,80,8)$. Recomputing with binary64 $\pi$ gives the same winner and count, not a proof of invariance. Of 8,244 accepted plateau candidates, the best numerical score is 1,016.897 mg. Only 0.0271 mg separates the next candidate; the fifth decimal in diameter is not a useful manufacturing target.
+
+\begin{center}
+\includegraphics[width=.94\linewidth]{out/trade.pdf}\\[-3pt]
+\small\textbf{Figure 1.} Projection of feasible designs and two binding cost lines. The dotted line marks the switch. Scatter points can overlap; dominance is computed in four dimensions.
+\end{center}
+\tagline{Multiobjective reading.} Minimize $(J, P_*/F_*,D_*/p,\avg/p)$ componentwise on the feasible set, where $P_*$ is the maximum pull envelope. The second and third track residual margin; the fourth tracks sheet handling. Direct dominance enumeration finds 47 nondominated designs. Uniqueness in $J$ implies nondominance, not that all other metrics are simultaneously minimized. Changing the constraints or preferences is meaningful.
+
+\tagline{Preference theorem.} Each cost is affine in $\rho$. Define $\rho_c=\frac{25509752812500}{37615809744067}\simeq0.678166$. Compare every feasible design at $0$, $\rho_c$ and $1$. Linear interpolation proves that the 48 mm design is optimal on $[0,\rho_c]$ and its 44 mm counterpart on $[\rho_c,1]$. They tie at the switch. Thus even within this one physical model there is no preference-independent best radius.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+One change from baseline &Pass&$c$&$R$&$p$&$b$&$J$ (mg)\\\midrule
+No slack charged &293&16&48&80&6&993.3\\
+All slack charged&293&16&44&80&6&1170.6\\
+$V=0.40$ m/s&607&16&64&80&6&990.1\\
+$V=0.80$ m/s&78&16&44&100&6&1120.9\\
+Wet retention 50\%&41&16&44&90&4&1102.0\\
+Guide removed, $G=1$&553&16&56&80&10&1005.7\\
+Pull limit 0.50 N&16&16&44&90&4&1102.0\\
+Coast limit $p/2$&49&16&44&120&6&1103.5\\
+Capacity at least 40 m&72&24&56&80&10&1062.5\\\bottomrule
+\end{tabular}\\
+Every listed winner uses $200\,\mu$m. Reoptimized scenarios are numerical, not certificates.
+\end{center}
+
+\newpage
+\section{Independent dynamics checks}
+\tagline{Numerical method.} With ordinary machine $\pi$, integrate $(\dot r,\dot\omega,\dot s)=(-k\omega,-\tau/I,r\omega)$ by adaptive RK45 until $r=c$ or $\omega=0$. Use relative tolerance $10^{-10}$ and absolute $10^{-13}$. Independently solve the spatial integral by adaptive quadrature and a bracketed scalar root, capped by remaining stock and (\ref{eq:bound}). Compare all products of remaining paper fractions $0.0001,0.05,0.25,0.50,0.75,1$, speeds $0.15,0.4,0.6,0.9$ m/s and brake multipliers $0.9,1,1.1$ for the catalogue winner. The maximum discrepancy over 72 cases was $2.85\cdot10^{-12}$ m. This tests numerical consistency only. At full radius, $0.60$ m/s and the weakest brake, coast was 70.167 mm over 0.23385 s versus the 70.336 mm upper bound.
+
+\begin{center}
+\includegraphics[width=.94\linewidth]{out/physics.pdf}\\[-2pt]
+\small\textbf{Figure 2.} Envelopes for the 48 mm choice. Pull is largest near the core, while coast is largest at full radius. The horizontal dotted line marks one 80 mm sheet.
+\end{center}
+\tagline{Synthetic stress test.} Generate 65,536 independent six-component uniform draws per regime, using the same PCG64 seed 60421. Coordinates are remaining paper fraction, $h$, normalized wrap, brake multiplier, release speed and acceleration. Use the intervals in Section 4 except $v\in[0.15,0.60]$ m/s and $a\in[0.5,5.8]$ m/s$^2$. Treat each as a snapshot immediately before release, not a trajectory of user intent. For stress, extend speed to 0.90 m/s and replace $1-0.25h$ by $1-0.50h$. Evaluate (\ref{eq:force}) and solve coast with four-node Gauss--Legendre quadrature and 32 bisections. Count margin violations $1.2F>S/2$ separately from predicted failures $F>S/2$.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Synthetic regime &Mean mm&95th mm&95th N&$s_f>p$&Margin lost&Breaks\\\midrule
+In envelope&12.84&39.09&0.3923&0&0&0\\
+Stress&26.28&85.20&0.3924&4035&7&0\\\bottomrule
+\end{tabular}
+\end{center}
+The last three columns are counts, not probabilities for households. Large slow rolls can be excellent and large fast rolls poor because of the quadratic release-speed effect. The synthetic stress overrun fraction is about 6.16\%. Zero simulated breaks is not evidence of zero field risk. Neither the draw distribution nor the strength model was fitted. The mean coast in this test is not substituted for the robust budget in (\ref{eq:objective}).
+
+\newpage
+\section{Verification boundary and validation plan}
+\tagline{Lean 4.24.0, Mathlib v4.24.0.} The accompanying library checks the following statements. The balance equations, signs and regularity are explicit hypotheses; the physical assumptions are not added as axioms. Catalogue numbers use natural-number cross products, without rounding costs or converting floating point results into proof premises.
+
+\begin{center}\small
+\begin{tabular}{@{}p{.40\linewidth}p{.54\linewidth}@{}}\toprule
+Entry points in namespace \lean{Roll}& Scope\\\midrule
+\lean{capacity}, \lean{annulus}, \lean{inertia\_slope}& Area rearrangement, annulus identity, derivative of inertia.\\
+\lean{flux\_balance}, \lean{pull\_force}, \lean{coast\_law}& Momentum cancellation, tension and spatial derivative algebra.\\
+\lean{product\_bound}, \lean{coast\_bound}& Monotone inertia product and mean value comparison for differentiable coast under constant net drag.\\
+\lean{pull\_endpoint}, \lean{coast\_endpoint}, \lean{brake\_window}& Convex endpoint bounds and one-endpoint brake equivalence.\\
+\lean{counts}, \lean{exhaustive}, \lean{unique\_best}, \lean{optimum}& Catalogue cardinalities, positivity, exact ordering and unique least real ratio.\\
+\lean{weight\_endpoints}, \lean{weight\_interpolation}, \lean{plateau\_order}& Exact preference comparisons, affine interpolation and conditional cost monotonicity.\\\bottomrule
+\end{tabular}
+\end{center}
+\tagline{Audit.} Run \lean{make verify}. The exhaustive check uses kernel reduction, not a trusted native evaluator. The only permitted foundational dependencies are propositional extensionality, classical choice and quotient soundness. The library does not mechanize the derivation from continuum physics, stochastic assumptions, integration of the uniform demand distribution, transfer of units into the integer specification, or the continuous search. For a manual bridge: $625I=375000c^3+11781(r^4-c^4)$, $625M=375000c+23562(R^2-c^2)$, $N=\lfloor15708(R^2-c^2)/(5t_\mu p)\rfloor$. The six tail terms encode $300\avg$; positive denominators make cross multiplication order preserving. The Python calculation independently uses fractions.
+
+\tagline{How to falsify the design.} First condition multiple lots at low, medium and high humidity to equilibrium. Measure mass per length, packed build versus radius and both intact and perforated force distributions at specified rates. Next characterize breakaway and running torque under load at multiple wraps, separately with and without the guide. Track radius and spin optically and record tension and post-release payout, including exhausted rolls. Hold out lots, holders and users; use observed low strength and high drag quantiles with uncertainty, not mean coefficients. Finally estimate demand, rejected slack and cleaning equivalence in a consented use study. Reoptimize before tooling. Failure of a single assumed envelope invalidates the corresponding reliability claim; elastic recoil, ply delamination and stick--slip are specific alternatives worth testing.
+
+\begingroup\small
+\begin{thebibliography}{3}\setlength{\itemsep}{1pt}
+\bibitem{vieira} J. C. Vieira et al., Mechanical behavior of toilet paper perforation. \emph{BioResources} 16 (2021), 4846--4861. \href{https://doi.org/10.15376/biores.16.3.4846-4861}{doi:10.15376/biores.16.3.4846-4861}.
+\bibitem{lin} B. Lin et al., Humidity influence on mechanics of paper materials: joint numerical and experimental study on fiber and fiber network scale. \emph{Cellulose} 29 (2022), 1129--1148. \href{https://doi.org/10.1007/s10570-021-04355-y}{doi:10.1007/s10570-021-04355-y}.
+\bibitem{kawa} N. Kawashima, J. Sato and T. Yamauchi, Paper friction at the various measuring conditions: effect of relative humidity. \emph{Sen'i Gakkaishi} 64 (2008), 336--339. \href{https://doi.org/10.2115/fiber.64.336}{doi:10.2115/fiber.64.336}.
+\end{thebibliography}\endgroup
+\end{document}
