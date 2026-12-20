@@ -126,12 +126,14 @@ function start() {
     spin(false);
     element('fill').value = 100;
     changeSection(false);
+    message.hidden = true;
   };
   element('save').onclick = async () => {
     try {
       await download(model);
+      message.hidden = true;
     } catch {
-      message.textContent = 'Export failed. Try opening the viewer in a separate browser window.';
+      message.textContent = 'Export failed. Try Save GLB again or open the viewer in a separate window.';
       message.hidden = false;
     }
   };

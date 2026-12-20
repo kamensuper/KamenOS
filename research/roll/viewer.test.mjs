@@ -1,10 +1,25 @@
-/** Browser regression for make check. Exercise the offline viewer and inspect
- * the geometry, units and embedded materials delivered by Save GLB. */
+/** Browser regression for make check. Exercise export recovery in the offline
+ * viewer and inspect the geometry, units and materials delivered by Save GLB. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import validator from 'gltf-validator';
 import { chromium } from 'playwright';
+
+async function failNextExport(page) {
+  await page.evaluate(() => {
+    const createURL = URL.createObjectURL;
+    URL.createObjectURL = blob => {
+      if (blob.type !== 'model/gltf-binary') return createURL(blob);
+      URL.createObjectURL = createURL;
+      throw new Error('Simulated GLB download failure');
+    };
+  });
+  await page.getByRole('button', {name: 'Save GLB'}).click();
+  const message = page.locator('#message');
+  await message.waitFor({state: 'visible'});
+  assert.match(await message.textContent(), /Export failed/);
+}
 
 async function checkExport(page, cut, radius) {
   const [download] = await Promise.all([
@@ -61,7 +76,9 @@ test('offline bundle renders, orbits and exports the selected winding', async co
   const initial = await canvas.screenshot();
   await canvas.press('ArrowRight');
   assert.ok(!initial.equals(await canvas.screenshot()), 'orbit must change the rendered pixels');
+  await failNextExport(page);
   await checkExport(page, false, 48);
+  assert.ok(await page.locator('#message').isHidden(), 'retry must clear the export error');
 
   await page.getByRole('slider').fill('50');
   const section = page.getByRole('button', {name: 'Cutaway'});
@@ -69,7 +86,9 @@ test('offline bundle renders, orbits and exports the selected winding', async co
   assert.equal(await section.getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('#diameter').textContent(), 'Ø 71.6 mm');
   await checkExport(page, true, Math.sqrt(1280));
+  await failNextExport(page);
   await page.getByRole('button', {name: 'Reset'}).click();
+  assert.ok(await page.locator('#message').isHidden(), 'reset must clear the export error');
   assert.equal(await section.getAttribute('aria-pressed'), 'false');
   assert.equal(await page.locator('#remaining').textContent(), '100%');
   assert.deepEqual(errors, []);
