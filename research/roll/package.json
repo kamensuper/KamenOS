@@ -5,6 +5,7 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test model.test.mjs",
+    "test:lab": "node --test lab.test.mjs",
     "test:viewer": "npm run build && node --test viewer.test.mjs"
   },
   "dependencies": {

@@ -8,7 +8,9 @@ cache:
 	lake exe cache get $$(awk '/^import Mathlib\./ {print $$2}' Roll.lean Roll/*.lean)
 
 check: all
+	$(PYTHON) check_appendix.py -v
 	npm test
+	npm run test:lab
 	npm run test:viewer
 
 verify:

@@ -30,7 +30,9 @@ Drag or use the arrow keys to orbit. Scroll, pinch or use the zoom buttons for a
 
 ## What is checked
 
-After the installations above, `make check` runs `make all` (proofs, Python tests, experiment exports and paper), the mesh tests and the browser regression. The roll PR workflow runs this same command. `make all` alone needs neither Node nor Chromium. The repository's root `make test` stays independent of the study toolchains.
+For `make check`, also install Poppler's `pdftotext` (`poppler-utils` on Ubuntu). The roll PR workflow runs this target: `make all` (proofs, Python tests, experiment exports and paper), the compiled appendix checks, mesh tests and both browser regressions. `make all` alone needs neither Poppler, Node nor Chromium. The repository's root `make test` stays independent of the study toolchains.
+
+After `make paper`, `python3 check_appendix.py -v` compares the PDF's four-sheet labels, pitch saving and radius table with `out/comparison.csv`. `npm run test:lab` opens `lab.html` offline and checks slider names and units, feasibility announcements, and the baseline and fast-release searches.
 
 - `Roll/Mechanics.lean`: real-valued identities, comparison theorem, convex endpoint reduction, brake interval, affine interpolation and conditional plateau cost ordering. Physical balance and regularity are hypotheses.
 - `Roll/Catalogue.lean`: the finite specification in integers, exhaustive check and weight endpoints. `Roll.lean` converts the strictly ordered cross products to real scores. `Audit.lean` and `audit.py` check dependencies. The only allowed foundations are `propext`, `Classical.choice` and `Quot.sound`.

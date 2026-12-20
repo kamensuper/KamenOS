@@ -29,12 +29,12 @@ jobs:
       - name: Install Lean manager, TeX and study dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends elan lmodern texlive-latex-extra texlive-fonts-recommended
+          sudo apt-get install -y --no-install-recommends elan lmodern poppler-utils texlive-latex-extra texlive-fonts-recommended
           python -m pip install -r requirements.txt
           npm ci
-      - name: Install headless Chromium for the offline viewer test
+      - name: Install headless Chromium for offline browser tests
         run: npx playwright install --with-deps --only-shell chromium
       - name: Fetch imported Mathlib modules
         run: make cache
-      - name: Audit proofs, run tests and build paper and viewer
+      - name: Audit proofs and check the paper, lab and viewer
         run: make check
