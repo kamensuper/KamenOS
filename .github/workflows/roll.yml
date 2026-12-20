@@ -1,0 +1,38 @@
+name: Roll study
+
+on:
+  pull_request:
+    paths:
+      - 'research/roll/**'
+      - '.github/workflows/roll.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: research/roll
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Lean manager, TeX and study dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends elan lmodern texlive-latex-extra texlive-fonts-recommended
+          python -m pip install -r requirements.txt
+          npm ci
+      - name: Fetch imported Mathlib modules
+        run: make cache
+      - name: Audit proofs, run tests and build paper and viewer
+        run: make check
