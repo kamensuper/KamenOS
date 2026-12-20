@@ -14,7 +14,13 @@ lake exe cache get Mathlib.Analysis.Convex.Mul Mathlib.Analysis.Convex.Jensen Ma
 make all
 ```
 
-`make verify` builds the proofs and inspects every named study theorem with `#print axioms`. `make test` runs six regression tests. `make study` regenerates the tables, JSON and figures without TeX; `make paper` also runs two TeX passes. Compare values rather than PDF bytes (timestamps and font metadata can vary). Open `lab.html` directly for the offline plots and catalogue search, or run `make preview` and visit `http://localhost:8765/index.html`. No JavaScript dependencies or analytics are used.
+`make verify` builds the proofs and inspects every named study theorem with `#print axioms`. `make test` runs six regression tests. `make study` regenerates the tables, JSON and figures without TeX; `make paper` also runs two TeX passes. Compare values rather than PDF bytes (timestamps and font metadata can vary). Open `lab.html` directly for the offline plots and catalogue search.
+
+## 3D model
+
+With Node.js 18+ and npm, run `npm ci`, `npm test`, then `make model`. Open `out/public/model.html` in a WebGL 2 browser. The bundle embeds Three.js and generates all textures locally. For a local server, `make preview` serves the model at `http://localhost:8765/model.html` and the original numerical lab at `http://localhost:8765/index.html`. Rebuild and refresh after editing the viewer.
+
+Drag or use the arrow keys to orbit. Scroll, pinch or use the zoom buttons for a closer view. **Cutaway** removes a quarter of the winding; **Save GLB** exports the current shape in metres. **Reset** restores the full roll. The slider uses the area law for the wound paper fraction, not the radius fraction. The ideal annulus has 160 radial pitches represented by an edge texture, not 160 separate meshes. The 1.4 mm tube wall, embossed pattern, slit shapes and 104 mm free leader are illustrative. The leader is separate from the winding inventory and the mesh is for visualization, not manufacturing or a cloth simulation.
 
 ## What is checked
 

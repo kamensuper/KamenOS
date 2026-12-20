@@ -1,7 +1,7 @@
 PYTHON ?= python3
 TEX := pdflatex -halt-on-error -interaction=nonstopmode -output-directory=out
 
-.PHONY: all verify test study paper preview
+.PHONY: all verify test study paper preview model
 all: verify test paper
 
 verify:
@@ -20,7 +20,10 @@ paper: study
 	$(TEX) paper.tex > out/typeset.txt
 	$(TEX) paper.tex > out/typeset.txt
 
-preview:
+model:
+	npm run build
+
+preview: model
 	mkdir -p out/public
 	cp lab.html out/public/index.html
 	$(PYTHON) -m http.server 8765 --bind 0.0.0.0 --directory out/public

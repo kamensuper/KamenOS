@@ -1,3 +1,4 @@
 /.lake/
 /.venv/
 /out/
+/node_modules/
