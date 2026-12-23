@@ -1,0 +1,99 @@
+name: KamenOS preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/kamenos-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: kamenos-preview
+env:
+  TAG: preview-${{ github.run_number }}
+  IMAGE: ghcr.io/kamensuper/kamenos
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build and emulation tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xorriso mtools python3-pil fonts-dejavu-core qemu-system-x86 seabios ipxe-qemu
+          echo /usr/bin >> "$GITHUB_PATH"
+      - name: Compile and run host tests
+        run: |
+          make deps
+          make -B -C limine limine
+          make test
+          make -j2 kamenos.iso
+          chmod +x tools/mkstick.sh
+          make usb
+      - name: Boot the ISO to the desktop in QEMU
+        run: |
+          qemu-system-x86_64 -M q35 -cpu max -m 1024 -vga std -display none -nic none -serial file:boot.log -no-reboot -boot d -cdrom kamenos.iso &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..120}; do
+            if grep -q 'desktop: started at' boot.log; then break; fi
+            sleep 1
+          done
+          cat boot.log
+          grep -q 'desktop: started at' boot.log
+      - name: Package images
+        run: |
+          mkdir dist
+          cp kamenos.iso dist/
+          gzip -1c kamenos-usb.img > dist/kamenos-usb.img.gz
+          cd dist
+          gzip -t kamenos-usb.img.gz
+          sha256sum kamenos.iso kamenos-usb.img.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KamenOS-images
+          path: dist/
+          retention-days: 7
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: KamenOS-images
+          path: dist
+      - name: Publish boot media
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          cat > ../notes.md <<'EOF'
+          Experimental x86-64 desktop build. The host test suite and a QEMU BIOS boot to desktop passed. UEFI and physical USB boot have not been tested for this release.
+
+          **Try the live ISO** with QEMU.
+
+          ```sh
+          qemu-system-x86_64 -M q35 -cpu max -m 1024 -vga std -cdrom kamenos.iso -boot d
+          ```
+
+          **Persistent media** · Decompress kamenos-usb.img.gz to obtain a 512 MiB raw disk image. Use a disposable copy for testing. Writing a disk image to a drive erases its previous contents.
+
+          **Verification** · Download both assets and SHA256SUMS into one directory and run `sha256sum -c SHA256SUMS`.
+          EOF
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "KamenOS · Preview ${{ github.run_number }}" --notes-file ../notes.md kamenos.iso kamenos-usb.img.gz SHA256SUMS
+      - name: Publish disk images to GitHub Packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$TAG" -f - dist <<'EOF'
+          FROM scratch
+          COPY . /images/
+          EOF
+          docker push "$IMAGE:$TAG"
