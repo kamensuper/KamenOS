@@ -28,9 +28,11 @@ jobs:
           make deps
           make -B -C limine limine
           make test
-          make -j2 kamenos.iso
+          # The freestanding kernel has no glibc __memcpy_chk or __memset_chk.
+          echo 'CFLAGS += -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0' > build/freestanding.mk
+          make -f Makefile -f build/freestanding.mk -j2 kamenos.iso
           chmod +x tools/mkstick.sh
-          make usb
+          make -f Makefile -f build/freestanding.mk usb
       - name: Boot the ISO to the desktop in QEMU
         run: |
           qemu-system-x86_64 -M q35 -cpu max -m 1024 -vga std -display none -nic none -serial file:boot.log -no-reboot -boot d -cdrom kamenos.iso &
